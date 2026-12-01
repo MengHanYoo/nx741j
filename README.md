@@ -21,6 +21,10 @@ route and exact hashes.
 Target: **iOS 16.7.16 (20H392)**, XNU **8796.141.3**, arm64, 4 KiB pages. The OS profile is pinned
 in [board.toml](board.toml); it is the only IPSW available for this port.
 
+The complete task ledger is
+[TASKS-AND-ISSUES.md](docs/TASKS-AND-ISSUES.md). Exact commands for both
+independent entry routes are in [BOOT-ROUTES.md](docs/BOOT-ROUTES.md).
+
 ## Status
 
 | Stage | Scope | State |
@@ -32,6 +36,15 @@ in [board.toml](board.toml); it is the only IPSW available for this port.
 | 5 | kernel bring-up | proven kernel reaches interrupt setup in the loader QEMU model and was previously device-proven to userspace |
 | 6 | storage and drivers | fixed 39-extent HFSX `ufsroot0`; display/touch/HID/CPU paths in the proven kernel |
 | 7 | USB/Wi-Fi/audio/baseband/camera/back display | frozen by owner until iOS userspace is available |
+
+Approximate active-stage coverage is **92%**, excluding the deliberately frozen
+step 7. "Userspace proven" means the live HFSX logs show launchd and
+SpringBoard. It does not by itself prove that a visible post-GPU lockscreen was
+captured.
+
+The last verified device operation restored Android and its stock efisp. The
+phone's current state must be observed directly; old iOS logs are not evidence
+that iOS is installed now.
 
 **2026-11-23 checkpoint.** The integrated route uses the original IPSW root,
 not `iosroot-GOLDEN.img`. A 13-block root repair, stock efisp and a 54,329,344
@@ -76,7 +89,12 @@ through `/dev/block/sda12`), i.e. the dm-default-key layer can be bypassed as on
 device.  The kernel window covers the firmware queue: DarwinBoot prefers a free run containing
 `0xC3B00000`, falls back for QEMU, and reports up to `0xD0000000`.
 
-## Session log — 2026-11-12
+## Historical session log — 2026-11-12
+
+> Retained as implementation history. Current status and the two supported
+> entry routes are maintained in
+> [TASKS-AND-ISSUES.md](docs/TASKS-AND-ISSUES.md) and
+> [BOOT-ROUTES.md](docs/BOOT-ROUTES.md).
 
 ### Kernel console log channel
 
@@ -142,7 +160,7 @@ length, so the live GPT has to be read again before stage 5 uses it.
 | `lanes-per-direction` | 2 | — |
 ## Building
 
-Two entry points, both run on Linux/WSL:
+The devicetree/UEFI milestone gate:
 
 ```sh
 # Fast iteration: kernel -> payload -> firmware, no QEMU smoke.
@@ -156,10 +174,37 @@ sudo ./scripts/build-and-test.sh ~/nx741j-build/UniXNU
 The gate asserts three markers — `UNIXNU: BootEntry`, `MARK #29`, `QEMU: EBS ok, entering the
 kernel` — and fails the build when any is missing.
 
-## Flashing
+The proven iOS `boot_a` route is self-contained in this repository:
 
-The vendor ABL on this device rejects `fastboot boot`, `fastboot flash` and `fastboot erase`
-(`unknown command`), so everything goes through **9008** and the EFI system partition:
+```sh
+sudo ./scripts/build-proven-route.sh
+```
+
+It builds the patched HFSX root, SWEETXNU payload, arm64 Image and Android
+v4 `loader-boot.img`. The loader and payload QEMU check is:
+
+```sh
+sudo ./scripts/run-proven-loader-qemu.sh 90
+```
+
+QEMU is expected to stop at the real-ADT GICR address because the `virt`
+machine does not model it. The complete load/build flow is in
+[BOOT-ROUTES.md](docs/BOOT-ROUTES.md).
+
+## Starting the proven route
+
+The normal data-a-live development operation is RAM-only:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File scripts\host\fastboot-boot-proven.ps1
+```
+
+The script verifies the product and image hashes, then invokes only
+`fastboot boot`. It contains no `flash`, `erase`, or `flashall` operation.
+Never write the boot partition for this flow.
+
+The diagnostic efisp route is separate and does not use `boot_a`:
 
 | Region | LUN | LBA | Size |
 |---|---|---|---|
@@ -167,16 +212,11 @@ The vendor ABL on this device rejects `fastboot boot`, `fastboot flash` and `fas
 | `rawdump` — firmware FD | 0 | 4760360 | 4 MiB |
 | `rawdump` — payload | 0 | 4743976 | 64 MiB |
 
-```powershell
-wsl\flash-boota-9008.ps1 -Img <image> -StartSector <lba> -Label <label> -Lun <lun> -PartitionBytes <bytes>
-
-# read back instead of writing (log channel, register dumps, verification)
-wsl\flash-boota-9008.ps1 -Img <any> -ReadTo _tmp\dump.bin -StartSector <lba> -ReadSectors <n> `
-    -Label rawdump -Lun 0
-```
-
-Any Android boot overwrites `efisp`, so it has to be re-flashed before every payload test. Writing
-back the stock `efisp` (`sha256 4df18359...`) restores the vendor boot chain.
+The efisp route currently stops in Mu (`no handles to connect`,
+`msbootpolicy.efi`, `Image not found`). Do not mix it with a `boot_a` test.
+Write order and rollback are in
+[BOOT-ROUTES.md](docs/BOOT-ROUTES.md) and
+[EFISP-ROUTE-ANALYSIS.md](docs/EFISP-ROUTE-ANALYSIS.md).
 
 ## Repository layout
 
@@ -184,6 +224,7 @@ back the stock `efisp` (`sha256 4df18359...`) restores the vendor boot chain.
 |---|---|
 | `board.toml` | board description: components, kernel archives, prelink roots, boot args |
 | `dts/` | ADT source for the payload |
+| `proven-loader/` | source and tools for the repository-local RAM-only loader |
 | `loader/` | efisp EFI loader (`p5.c` ... `p7.c`) and its images |
 | `package/firmware-overlay/` | board-level firmware code, applied into the UEFI tree |
 | `patches/xnu/` | device XNU patch series (see `series` for the applied order) |
@@ -210,6 +251,9 @@ back the stock `efisp` (`sha256 4df18359...`) restores the vendor boot chain.
 
 ## Documentation
 
+- [docs/TASKS-AND-ISSUES.md](docs/TASKS-AND-ISSUES.md) — authoritative task, issue, uncertainty and progress ledger
+- [docs/BOOT-ROUTES.md](docs/BOOT-ROUTES.md) — exact `ABL -> boot_a` and `efisp -> Mu` operations and code map
+- [docs/CLEANUP-2026-12-01.md](docs/CLEANUP-2026-12-01.md) — failed-artifact cleanup and retained success evidence
 - [docs/PROVEN-ROUTE-2026-11-23.md](docs/PROVEN-ROUTE-2026-11-23.md) — current device-proven route, hashes, root repair, QEMU and 9008 readback evidence
 - [docs/TASKS.md](docs/TASKS.md) — consolidated task and status log
 - [docs/INTEGRATION-2026-11-22.md](docs/INTEGRATION-2026-11-22.md) — reproducible framework patch and integration checkpoint
@@ -226,7 +270,13 @@ back the stock `efisp` (`sha256 4df18359...`) restores the vendor boot chain.
 Patches and board code follow the upstream UniXNU licensing (BSD-2-Clause-Patent where noted in the
 individual files). Vendor-derived tables are data recovered from the device's own firmware.
 
-## Current status — 2026-11-23
+## Historical status archive — 2026-11-23
+
+> This section preserves the earlier UEFI/NativeUfs investigation. It is not a
+> current work plan. Use
+> [TASKS-AND-ISSUES.md](docs/TASKS-AND-ISSUES.md) and
+> [BOOT-ROUTES.md](docs/BOOT-ROUTES.md) for the active route and remaining
+> tasks.
 
 The current device route does not use APFS VerifiedRoot or the adopted NativeUfs queue. It exposes
 the pinned 16 GiB HFSX root through the data-a-live-style `ufsroot0` path. The patched root adds the

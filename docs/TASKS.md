@@ -1,5 +1,10 @@
 # 任务总表（当前工作区：`E:\default-workspace\z80u-collect`）
 
+> **历史任务日志。** 当前权威任务、问题、存疑项和整体进度已统一到
+> [TASKS-AND-ISSUES.zh-CN.md](TASKS-AND-ISSUES.zh-CN.md)。两条启动路线的
+> 操作步骤见 [BOOT-ROUTES.zh-CN.md](BOOT-ROUTES.zh-CN.md)。本文件中的
+> NativeUfs/APFS 主线已被固定 extent HFSX 的 `boot_a` 路线取代。
+
 > 把此前四个工作区里的任务、产物线索与未完成项，统一收敛到这里。
 > 更新：2026-11-11 14:35（Asia/Shanghai）
 

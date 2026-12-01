@@ -1,5 +1,10 @@
 # 未完成项（2026-11-22，历史记录）
 
+> **历史问题清单。** 当前权威状态见
+> [TASKS-AND-ISSUES.zh-CN.md](TASKS-AND-ISSUES.zh-CN.md)，两条启动路线的
+> 排障边界与回滚见 [BOOT-ROUTES.zh-CN.md](BOOT-ROUTES.zh-CN.md)。
+> 本文的 80% 估算、Mu/NativeUfs/APFS 主线均已过期。
+
 > **状态已更新。** 当前已验证路线、设备写入报告和剩余项见
 > [PROVEN-ROUTE-2026-11-23.md](PROVEN-ROUTE-2026-11-23.md)。
 > 本文件中的 QUSB_BULK、Mu BDS、NativeUfs 和 APFS 阻塞已不代表当前主线。

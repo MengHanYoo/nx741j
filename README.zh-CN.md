@@ -20,6 +20,9 @@ bootloader -> boot_a shim loader
 目标系统：**iOS 16.7.16（20H392）**，XNU **8796.141.3**，arm64，4 KiB 页。OS profile 固定在
 [board.toml](board.toml) 中，是本移植唯一可用的 IPSW。
 
+完整任务总账见 [TASKS-AND-ISSUES.zh-CN.md](docs/TASKS-AND-ISSUES.zh-CN.md)，
+两条入口的准确操作步骤见 [BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md)。
+
 ## 当前进度
 
 | 阶段 | 内容 | 状态 |
@@ -31,6 +34,13 @@ bootloader -> boot_a shim loader
 | 5 | 内核 bring-up | 已验证内核在 shim-loader QEMU 中进入中断控制器；历史真机已到用户态 |
 | 6 | 存储与驱动 | 39 段固定 extent HFSX `ufsroot0`；显示/触摸/HID/CPU 代码在成功内核中 |
 | 7 | USB/Wi-Fi/音频/基带/相机/背屏 | 按你的要求冻结，等 iOS 用户态可用后再做 |
+
+排除冻结的第 7 步后，当前活动阶段工程覆盖度约 **92%**。“用户态已证明”
+指实际 HFSX 日志显示 launchd 与 SpringBoard 运行，不等于已经取得 GPU 修复
+后的可见锁屏截图。
+
+最后一次确认的设备操作是恢复 Android 与原厂 efisp。手机当前状态必须重新
+观测，不能用旧 iOS 日志推断它现在仍安装或运行 iOS。
 
 **2026-11-23 检查点**：根卷来自原始 IPSW，不使用 `iosroot-GOLDEN.img`。
 本次在一次 9008 会话中写入 13 个根差异块、原厂 efisp 和 54,329,344 字节
@@ -71,7 +81,7 @@ SystemOS 2,743,074,816 B @ `0x150000000`）已写入 `userdata`（LBA 4,875,048�
 
 ## 构建
 
-两个入口，均在 Linux/WSL 上运行：
+设备树/UEFI 里程碑闸门：
 
 ```sh
 # 快速迭代：kernel -> payload -> firmware，不跑 QEMU 冒烟
@@ -85,6 +95,22 @@ sudo ./scripts/build-and-test.sh ~/nx741j-build/UniXNU
 闸门断言三个标记 —— `UNIXNU: BootEntry`、`MARK #29`、`QEMU: EBS ok, entering the kernel` ——
 任一缺失即构建失败。
 
+已验证 iOS `boot_a` 路线已完整并入本仓库：
+
+```sh
+sudo ./scripts/build-proven-route.sh
+```
+
+脚本会构建修补后的 HFSX 根卷、SWEETXNU payload、arm64 Image 和 Android v4
+`loader-boot.img`。loader/payload 的 QEMU 检查：
+
+```sh
+sudo ./scripts/run-proven-loader-qemu.sh 90
+```
+
+QEMU `virt` 不模拟真实 ADT 的 GICR，因此会在该地址预期停止；完整构建流程见
+[BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md)。
+
 同时生成 normal-root 与旧版 `probe=12` 对照 payload：
 
 ```sh
@@ -93,10 +119,19 @@ sudo ./scripts/build-and-test.sh ~/nx741j-build/UniXNU
 
 产物在 `out/payload-modes/`；脚本结束前会恢复 tree 中的 normal-root payload。
 
-## 刷机
+## 启动已验证路线
 
-本机 ABL 拒绝 `fastboot boot`、`fastboot flash`、`fastboot erase`（回 `unknown command`），
-因此一切通过 **9008** 与 EFI 系统分区完成：
+data-a-live 的正常开发操作是 RAM-only：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File scripts\host\fastboot-boot-proven.ps1
+```
+
+脚本会校验设备和镜像哈希，然后只执行 `fastboot boot`，没有 `flash`、
+`erase` 或 `flashall`。该流程绝不能写 boot 分区。
+
+efisp 是另一条独立诊断路线，不使用 `boot_a`：
 
 | 区域 | LUN | LBA | 大小 |
 |---|---|---|---|
@@ -104,12 +139,10 @@ sudo ./scripts/build-and-test.sh ~/nx741j-build/UniXNU
 | `rawdump` — 固件 FD | 0 | 4760360 | 4 MiB |
 | `rawdump` — payload | 0 | 4743976 | 64 MiB |
 
-```powershell
-wsl\flash-boota-9008.ps1 -Img <image> -StartSector <lba> -Label <label> -Lun <lun> -PartitionBytes <bytes>
-```
-
-任何一次进 Android 都会覆盖 `efisp`，所以每次测 payload 前都要重刷。写回官方 `efisp`
-（`sha256 4df18359...`）即可恢复厂商启动链。
+该路线当前阻塞在 Mu（`no handles to connect`、`msbootpolicy.efi`、
+`Image not found`），不能与 `boot_a` 测试混做。写入顺序与回滚见
+[BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md) 与
+[EFISP-ROUTE-ANALYSIS.md](docs/EFISP-ROUTE-ANALYSIS.md)。
 
 ## 仓库结构
 
@@ -117,6 +150,7 @@ wsl\flash-boota-9008.ps1 -Img <image> -StartSector <lba> -Label <label> -Lun <lu
 |---|---|
 | `board.toml` | 板级描述：组件、内核归档、预链接根集、启动参数 |
 | `dts/` | 负载用的 ADT 源 |
+| `proven-loader/` | 仓库内 RAM-only loader 源码与工具 |
 | `loader/` | efisp EFI loader（`p5.c` ... `p7.c`）及其镜像 |
 | `package/firmware-overlay/` | 板级固件代码，构建前复制进 UEFI 树 |
 | `patches/xnu/` | 设备 XNU 补丁序列（应用顺序见 `series`） |
@@ -142,6 +176,9 @@ wsl\flash-boota-9008.ps1 -Img <image> -StartSector <lba> -Label <label> -Lun <lu
 
 ## 文档
 
+- [docs/TASKS-AND-ISSUES.zh-CN.md](docs/TASKS-AND-ISSUES.zh-CN.md) — 权威任务、问题、存疑项与整体进度
+- [docs/BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md) — `ABL -> boot_a` 与 `efisp -> Mu` 的准确步骤和代码索引
+- [docs/CLEANUP-2026-12-01.md](docs/CLEANUP-2026-12-01.md) — 失败产物清理与保留的成功证据
 - [docs/TASKS.md](docs/TASKS.md) — 任务与状态汇总
 - [docs/INTEGRATION-2026-11-22.md](docs/INTEGRATION-2026-11-22.md) — 框架补丁与可复现整合记录
 - [docs/STATUS-2026-11-22.md](docs/STATUS-2026-11-22.md) — 当前验收边界与剩余任务
@@ -156,7 +193,11 @@ wsl\flash-boota-9008.ps1 -Img <image> -StartSector <lba> -Label <label> -Lun <lu
 补丁与板级代码沿用上游 UniXNU 的许可（各文件内标注 BSD-2-Clause-Patent）。厂商还原表为从本机固件
 中恢复的数据。
 
-## 当前进度 — 2026-11-22
+## 历史状态归档 — 2026-11-22
+
+> 本节保留之前的 UEFI/NativeUfs 排查记录，不是当前工作计划。当前路线与
+> 剩余任务以 [TASKS-AND-ISSUES.zh-CN.md](docs/TASKS-AND-ISSUES.zh-CN.md)
+> 和 [BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md) 为准。
 
 阶段 6 的动态根锚点和 VerifiedRoot 已完成主机验证：根镜像不再使用固定
 `nxroot-lba`，尾部 `NXROOTP1` 锚点严格校验 GPT 边界、manifest LBA、镜像长度和
