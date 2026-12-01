@@ -4,8 +4,9 @@
   and refuses images other than the pinned NX741J proven boot image.
 #>
 param(
-    [string]$Image = 'E:\default-workspace\z80u-collect\repos\nx741j\shim\loader\out-proven-gpu\loader-boot.img',
+    [string]$Image = 'E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\device-write-20261123-002700\boot-a-proven.source.bin',
     [string]$ExpectedSha256 = '1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398',
+    [string]$ExpectedProduct = 'NX741J',
     [int]$TimeoutSec = 120
 )
 
@@ -48,6 +49,9 @@ Log ('fastboot device: ' + $devices[0])
 # Read-only identity query.
 $product = (& $Fastboot getvar product 2>&1) -join "`n"
 Log ('product query: ' + (($product -split "`n" | Where-Object { $_.Trim() }) -join ' | '))
+if ($product -notmatch [regex]::Escape($ExpectedProduct)) {
+    Fail ("unexpected fastboot product; expected {0}" -f $ExpectedProduct)
+}
 
 Log 'executing fastboot boot (RAM only; no partition write)'
 $output = (& $Fastboot boot $Image 2>&1) -join "`n"

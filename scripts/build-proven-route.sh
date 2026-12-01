@@ -7,7 +7,6 @@ set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 COLLECT=${COLLECT:-/mnt/e/default-workspace/z80u-collect}
-LEGACY=${LEGACY:-$COLLECT/repos/nx741j}
 OUT=${OUT:-$REPO/out/proven-route}
 BUILD=${BUILD:-$OUT/build}
 BASE_ROOT=${BASE_ROOT:-$COLLECT/iosroot-artifacts/iosroot-NX741J-20H392-20261122.img}
@@ -15,7 +14,13 @@ ROOT=${ROOT:-$COLLECT/iosroot-artifacts/iosroot-NX741J-20H392-proven-20261122.im
 EXTENTS=${EXTENTS:-$COLLECT/_tmp/nx741j-iosroot-extents-20261122.json}
 IPSW_FIRMWARE=${IPSW_FIRMWARE:-/opt/work/ipsw/Firmware}
 KERNEL=${KERNEL:-/opt/work/plk/k39-amfi.macho}
-D22AP_ADT=${D22AP_ADT:-/opt/work/ipsw/d22ap.adt}
+if [[ -z ${D22AP_ADT:-} ]]; then
+	if [[ -f $COLLECT/repos/nx741j/tools/d22ap_raw.adt ]]; then
+		D22AP_ADT=$COLLECT/repos/nx741j/tools/d22ap_raw.adt
+	else
+		D22AP_ADT=/opt/work/ipsw/d22ap.adt
+	fi
+fi
 MOUNT=${MOUNT:-/opt/work/iosroot-proven-build}
 USERDATA_FIRST=${USERDATA_FIRST:-4875048}
 USERDATA_LAST=${USERDATA_LAST:-248838138}
@@ -32,9 +37,18 @@ EXTRA+=" pandora_touch_gpio117=0 pandora_gpu=14 pandora_gpu_metal=1"
 EXTRA+=" sweetsample=MobileGestaltHel,containermanage,cfprefsd,lsd,SpringBoard"
 
 [[ $EUID -eq 0 ]] || { echo "run as root in WSL" >&2; exit 1; }
+
+if [[ ! -f $BASE_ROOT ]]; then
+	echo "== original-IPSW root is missing; rebuilding it from the pinned IPSW"
+	IPSW_DIR=${IPSW_DIR:-/mnt/e/default-workspace/ipsw}
+	ARTIFACT_DIR=$(dirname "$BASE_ROOT")
+	env IPSW_DIR="$IPSW_DIR" ARTIFACT_DIR="$ARTIFACT_DIR" OUT="$BASE_ROOT" \
+		bash "$REPO/scripts/build-iosroot-nx741j.sh"
+fi
+
 for file in "$BASE_ROOT" "$EXTENTS" "$KERNEL" "$D22AP_ADT" \
-	"$LEGACY/wsl/make_phone_payload_nx741j.sh" \
-	"$LEGACY/shim/loader/build-posix.sh"; do
+	"$REPO/proven-loader/build-payload.sh" \
+	"$REPO/proven-loader/build-posix.sh"; do
 	[[ -f $file ]] || { echo "missing input: $file" >&2; exit 1; }
 done
 mkdir -p "$OUT" "$BUILD"
@@ -86,7 +100,7 @@ echo "== resolve staged firmware extents"
 FW_RANGES=$OUT/iosfw-ranges.json
 FW_EXTENTS=$OUT/iosfw-extents.json
 IOSFW_INODE=$(fls -f hfs -r -p "$ROOT" | awk '/private\/var\/fuxi\/iosfw.img$/ {print $2; exit}' | tr -d ':')
-[[ -n $IOSFW_INODE ]] || { echo "cannot find staged iofw inode" >&2; exit 1; }
+[[ -n $IOSFW_INODE ]] || { echo "cannot find staged iosfw inode" >&2; exit 1; }
 python3 "$REPO/scripts/hfs-inode-ranges.py" \
 	--snapshot "$ROOT" --extents "$EXTENTS" \
 	--userdata-first-lba "$USERDATA_FIRST" \
@@ -95,14 +109,14 @@ python3 "$REPO/scripts/hfs-file-to-pinfw.py" \
 	--ranges "$FW_RANGES" --out "$FW_EXTENTS"
 
 echo "== build SWEETXNU payload"
-env KERNEL="$KERNEL" TRUSTCACHE="$TRUSTCACHE" \
-	ADTFLAGS="--root-extents $EXTENTS --fw-extents $FW_EXTENTS" CPUS=8 RD=ufsroot0 DEBUG=0xc \
-	NAME=proven-route D22AP_ADT="$D22AP_ADT" \
-	bash "$LEGACY/wsl/make_phone_payload_nx741j.sh" /opt/work/run1 "$EXTRA"
+env ROOT_EXTENTS="$EXTENTS" FW_EXTENTS="$FW_EXTENTS" \
+	KERNEL="$KERNEL" TRUSTCACHE="$TRUSTCACHE" \
+	D22AP_ADT="$D22AP_ADT" CPUS=8 RD=ufsroot0 DEBUG=0xc \
+	bash "$REPO/proven-loader/build-payload.sh" "$BUILD" "$EXTRA"
 
 echo "== build boot_a"
-env PAYLOAD="$LEGACY/shim/loader/proven-route/payload.bin" \
-	bash "$LEGACY/shim/loader/build-posix.sh" "$BUILD"
+env PAYLOAD="$BUILD/payload.bin" \
+	bash "$REPO/proven-loader/build-posix.sh" "$BUILD"
 cp -f "$BUILD/loader-boot.img" "$OUT/loader-boot.img"
 cp -f "$BUILD/payload.bin" "$OUT/payload.img"
 
@@ -112,7 +126,7 @@ python3 "$REPO/scripts/check-proven-route.py" \
 	--root "$ROOT" \
 	--extents "$EXTENTS" \
 	--fw-extents "$FW_EXTENTS" \
-	--adt-tools "$LEGACY/tools" \
+	--adt-tools "$REPO/proven-loader/tools" \
 	--json-out "$OUT/boot-check.json"
 
 echo "== root delta"

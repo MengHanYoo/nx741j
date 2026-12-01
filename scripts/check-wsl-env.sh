@@ -47,13 +47,21 @@ LIVE_DTB=/mnt/e/default-workspace/z80u-collect/stock/dt/live_fdt.dtb
 D22AP_ADT=/mnt/e/default-workspace/z80u-collect/repos/nx741j/tools/d22ap_raw.adt
 EXTENTS=/mnt/e/default-workspace/z80u-collect/_tmp/nx741j-iosroot-extents-20261122.json
 ROOT_IMAGE=/mnt/e/default-workspace/z80u-collect/iosroot-artifacts/iosroot-NX741J-20H392-20261122.img
+critical_missing=0
 for input in "$LIVE_DTB" "$D22AP_ADT" "$EXTENTS" "$ROOT_IMAGE"; do
 	if test -f "$input"; then
 		printf 'present=%s\n' "$input"
+	elif test "$input" = "$ROOT_IMAGE"; then
+		printf 'rebuildable=%s (scripts/build-proven-route.sh uses the original IPSW)\n' "$input"
 	else
-		printf 'NOTE missing=%s\n' "$input"
+		printf 'FAIL missing=%s\n' "$input"
+		critical_missing=1
 	fi
 done
+if test "$critical_missing" -ne 0; then
+	echo 'FAIL  required live-DTB, D22AP or extent input is missing' >&2
+	exit 1
+fi
 
 test -f "$TREE/unixnu" || { echo 'FAIL  unixnu entry point missing' >&2; exit 1; }
 test -f "$TREE/unixnu.local.toml" || { echo 'FAIL  unixnu.local.toml missing' >&2; exit 1; }

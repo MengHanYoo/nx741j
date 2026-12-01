@@ -3,8 +3,7 @@
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-LEGACY=/mnt/e/default-workspace/z80u-collect/repos/nx741j
-BOOT_OUT=$LEGACY/shim/loader/out-proven-route
+BOOT_OUT=${BOOT_OUT:-$REPO/out/proven-route/build}
 EVIDENCE=$REPO/out/proven-route/qemu-loader
 WORK=/opt/work/proven-loader-qemu
 SECS=${1:-90}
@@ -27,7 +26,7 @@ echo 1 >/proc/sys/vm/overcommit_memory
 rm -rf "$WORK"
 mkdir -p "$WORK"
 
-python3 "$LEGACY/tools/qemu_loader.py" \
+python3 "$REPO/proven-loader/tools/qemu_loader.py" \
 	"$BOOT_OUT/Image" "$BOOT_OUT/payload.bin" "$WORK" \
 	--secs "$SECS" --kernel "$KERNEL"
 
