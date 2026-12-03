@@ -24,6 +24,8 @@ in [board.toml](board.toml); it is the only IPSW available for this port.
 The complete task ledger is
 [TASKS-AND-ISSUES.md](docs/TASKS-AND-ISSUES.md). Exact commands for both
 independent entry routes are in [BOOT-ROUTES.md](docs/BOOT-ROUTES.md).
+For a self-contained continuation point in DeepSeek Harness, read
+[HANDOFF-2026-12-03.md](docs/HANDOFF-2026-12-03.md).
 
 ## Status
 

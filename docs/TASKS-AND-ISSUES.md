@@ -1,10 +1,13 @@
 # NX741J task, issue, and evidence ledger
 
-Updated: 2026-12-01 (Asia/Shanghai)
+Updated: 2026-12-03 (Asia/Shanghai)
 
 This is the authoritative inventory for the repository. Historical handoff and
 probe documents remain available, but their unresolved items are consolidated
 and classified here.
+
+The local workspace, uncommitted work, and DeepSeek Harness resume procedure
+are recorded in [HANDOFF-2026-12-03.md](HANDOFF-2026-12-03.md).
 
 Status terms:
 
