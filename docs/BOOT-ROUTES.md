@@ -5,6 +5,10 @@ Updated: 2026-12-01
 The phone has two independent entry mechanisms. They must be diagnosed and
 tested separately.
 
+> Consolidated status view (2026-12-04): [ROUTES-CONSOLIDATED-2026-12-04.md](ROUTES-CONSOLIDATED-2026-12-04.md).
+> Route B is not only blocked: it reached `published=2` on 2026-11-22; the current Mu BDS failure is a regression.
+> **Route B is paused by the owner: do not spend time on Mu handle enumeration now.**
+
 | Route | Entry | Current use | State |
 |---|---|---|---|
 | A | `ABL -> boot_a Image -> SWEETXNU -> XNU -> HFSX ufsroot0` | Proven iOS development route | Userspace proven; visible post-GPU frame open |
@@ -12,6 +16,16 @@ tested separately.
 
 Do not leave a custom P7 efisp installed when testing `boot_a`, and do not
 change `boot_a` while testing the Mu route.
+
+Both routes also have tracked board/config/patch-series profiles:
+
+```sh
+scripts/switch-route.sh status
+scripts/switch-route.sh route-a
+scripts/switch-route.sh route-b
+```
+
+Route A is the repository default. Route B is paused by the owner.
 
 ## Route A: ABL to boot_a
 

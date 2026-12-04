@@ -1,6 +1,6 @@
 # NX741J task, issue, and evidence ledger
 
-Updated: 2026-12-03 (Asia/Shanghai)
+Updated: 2026-12-05 (Asia/Shanghai)
 
 This is the authoritative inventory for the repository. Historical handoff and
 probe documents remain available, but their unresolved items are consolidated
@@ -66,12 +66,13 @@ hardware works.
 | NX-009 | launchd and core userspace | DONE | SpringBoard, backboardd, lsd and DataMigration logs | None |
 | NX-010 | Restore GPU userspace components | DONE | Plugin SHA-256 `04ddea9f0415db9a2fae067521482aa14a938931c1a576cfcb797f7e48a56edf` | None |
 | NX-011 | Capture visible post-GPU lock screen | OPEN | Second write verified 41 ranges and new boot SHA-256 `1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398` | Boot the pinned image and capture the panel |
-| NX-012 | Independent efisp/Mu route | BLOCKED | `SmemStubDxe: no handles to connect`; `msbootpolicy.efi`; `Image not found` | Requires a Mu handle/protocol fix; do not mix with `boot_a` |
+| NX-012 | Independent efisp/Mu route | BLOCKED (regression; paused by owner) | `SmemStubDxe: no handles to connect`; `msbootpolicy.efi`; `Image not found` | Requires a Mu handle/protocol fix; do not mix with `boot_a` |
 | NX-013 | Real-ADT QEMU smoke | BLOCKED / deferred | QEMU does not model `GICR@0x17080000`; expected `find_gicr_pe_base` panic | Owner deferred this repair |
 | NX-014 | USB/Wi-Fi/audio/baseband/camera/back display | FROZEN | Owner decision | Resume only after a visible iOS system |
 | NX-015 | Persistent Data and performance | FROZEN | Owner decision | Resume after visible iOS |
 | NX-016 | Thermal, sustained GPU, camera and battery policy | OPEN / deferred | Hardware-specific implementation incomplete | Requires real-device runtime evidence |
 | NX-017 | Remove failed boot, payload, QEMU and flash-work artifacts | DONE | Cleanup report `docs/CLEANUP-2026-12-01.md` | None |
+| NX-018 | Tracked board/config/XNU-series profiles for both routes | DONE | `configs/routes/route-a/`, `configs/routes/route-b/`, `scripts/switch-route.sh` | Switch back to route A before unrelated commits |
 
 ## Known issues and constraints
 
@@ -87,6 +88,8 @@ hardware works.
    `efisp -> rawdump -> Mu UEFI -> UniXNUDxe -> DarwinBoot`.
 5. Do not leave a custom P7 efisp installed while diagnosing `boot_a`, and do
    not change `boot_a` while diagnosing Mu.
+6. Switch all tracked files with
+   `scripts/switch-route.sh route-a|route-b`; do not edit only `board.toml`.
 
 ### Mu route
 
@@ -149,6 +152,7 @@ enable WSL2 while firmware virtualization is disabled.
 | Are `boot_a` and efisp route interchangeable? | No. They are independent entry mechanisms with different failure domains. |
 | Is QEMU's GICR panic a product regression? | No. QEMU `virt` lacks the physical GICR address used by the real ADT. |
 | Can failed raw 9008 reads be discarded? | The transient `flash-work` copies were removed; successful hashes, reports and minimal evidence remain. |
+| Is the route-B profile identical to the 11-22 board snapshot? | No. It keeps the later fixed root LBA, `native-ufs-noverify=1`, and the Mu lock patch; the raw snapshot is retained under `docs/route-b/`. |
 
 ## Successful hashes
 
@@ -166,6 +170,8 @@ enable WSL2 while firmware virtualization is disabled.
 ## Evidence and operational documents
 
 - [BOOT-ROUTES.md](BOOT-ROUTES.md) - exact steps for both entry routes.
+- [ROUTES-CONSOLIDATED-2026-12-04.md](ROUTES-CONSOLIDATED-2026-12-04.md) - consolidated status and regression boundary.
+- [ROUTE-B-CONTINUE-2026-12-04.md](ROUTE-B-CONTINUE-2026-12-04.md) - paused Route B resume procedure.
 - [PROVEN-ROUTE-2026-11-23.md](PROVEN-ROUTE-2026-11-23.md) - root,
   payload, GPU and 9008 install evidence.
 - [POSTBOOT-LOG-2026-11-23.md](POSTBOOT-LOG-2026-11-23.md) - HFSX and

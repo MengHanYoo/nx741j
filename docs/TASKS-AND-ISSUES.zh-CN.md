@@ -1,6 +1,6 @@
 # NX741J 任务、问题与证据总账
 
-更新时间：2026-12-03（Asia/Shanghai）
+更新时间：2026-12-05（Asia/Shanghai）
 
 本文是仓库当前权威的任务清单。旧 handoff 和探针记录继续作为历史证据保留，
 其中仍未完成的项目已统一归类到这里。
@@ -61,12 +61,13 @@
 | NX-009 | launchd 与核心用户态 | 完成 | SpringBoard、backboardd、lsd、DataMigration 日志 | 无 |
 | NX-010 | 恢复 GPU 用户态组件 | 完成 | 插件 SHA-256 `04ddea9f0415db9a2fae067521482aa14a938931c1a576cfcb797f7e48a56edf` | 无 |
 | NX-011 | GPU 修复后的可见锁屏 | 待办 | 第二次写入验证 41 个区；新 boot SHA-256 `1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398` | 启动固定镜像并截图 |
-| NX-012 | 独立 efisp/Mu 路线 | 阻塞 | `SmemStubDxe: no handles to connect`、`msbootpolicy.efi`、`Image not found` | 先修 Mu 句柄/协议问题，禁止与 `boot_a` 混测 |
+| NX-012 | 独立 efisp/Mu 路线 | 阻塞（回归；用户暂停，不投入） | `SmemStubDxe: no handles to connect`、`msbootpolicy.efi`、`Image not found` | 先修 Mu 句柄/协议问题，禁止与 `boot_a` 混测 |
 | NX-013 | 真实 ADT 的 QEMU smoke | 阻塞/暂缓 | QEMU 不模拟 `GICR@0x17080000`；预期 `find_gicr_pe_base` panic | 用户已要求暂不修 |
 | NX-014 | USB/Wi-Fi/音频/基带/相机/背屏 | 冻结 | 用户决定 | 看见 iOS 系统后再恢复 |
 | NX-015 | 持久 Data 与性能 | 冻结 | 用户决定 | 看见 iOS 系统后再恢复 |
 | NX-016 | 温控、持续 GPU、相机和电池策略 | 待办/暂缓 | 硬件专用实现尚未闭环 | 需要真机运行数据 |
 | NX-017 | 清理失败启动、payload、QEMU 与刷写残留 | 完成 | `docs/CLEANUP-2026-12-01.md` | 无 |
+| NX-018 | 两条路线的 board/config/XNU series 整合 | 完成 | `configs/routes/route-a/`、`configs/routes/route-b/`、`scripts/switch-route.sh` | 构建后切回路线 A 再提交无关代码 |
 
 ## 已知问题与约束
 
@@ -80,6 +81,8 @@
 4. 诊断路线是
    `efisp -> rawdump -> Mu UEFI -> UniXNUDxe -> DarwinBoot`。
 5. 诊断 `boot_a` 时不要保留自研 P7 efisp；诊断 Mu 时不要同时修改 `boot_a`。
+6. 切换完整配置使用 `scripts/switch-route.sh route-a|route-b`，不要只手改
+   `board.toml`。
 
 ### Mu 路线
 
@@ -138,6 +141,7 @@ SecondLevelAddressTranslationExtensions=True
 | `boot_a` 与 efisp 路线能混用吗？ | 不能。两条入口的故障域和恢复方式不同。 |
 | QEMU 的 GICR panic 是产品回归吗？ | 不是。QEMU `virt` 没有真实 ADT 中的物理 GICR 地址。 |
 | 失败的 9008 raw 读取可以删除吗？ | 临时 `flash-work` 已删除；成功哈希、报告和最小证据保留。 |
+| route-B profile 与 11-22 原始 board 相同吗？ | 不同。profile 保留后续的固定 root LBA、`native-ufs-noverify=1` 和 Mu 锁补丁；原始快照另存于 `docs/route-b/`。 |
 
 ## 成功产物哈希
 
@@ -155,6 +159,8 @@ SecondLevelAddressTranslationExtensions=True
 ## 证据与操作文档
 
 - [BOOT-ROUTES.zh-CN.md](BOOT-ROUTES.zh-CN.md) — 两条启动路线的完整步骤。
+- [ROUTES-CONSOLIDATED-2026-12-04.md](ROUTES-CONSOLIDATED-2026-12-04.md) — 两条路线的状态、证据与回归边界。
+- [ROUTE-B-CONTINUE-2026-12-04.md](ROUTE-B-CONTINUE-2026-12-04.md) — 路线 B 暂停后的恢复步骤。
 - [PROVEN-ROUTE-2026-11-23.md](PROVEN-ROUTE-2026-11-23.md) — 根卷、payload、
   GPU 与 9008 写入证据。
 - [POSTBOOT-LOG-2026-11-23.md](POSTBOOT-LOG-2026-11-23.md) — HFSX 与用户态日志。

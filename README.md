@@ -27,6 +27,15 @@ independent entry routes are in [BOOT-ROUTES.md](docs/BOOT-ROUTES.md).
 For a self-contained continuation point in DeepSeek Harness, read
 [HANDOFF-2026-12-03.md](docs/HANDOFF-2026-12-03.md).
 
+Route A is the default. Switch the complete board/defconfig/XNU-patch profile
+explicitly:
+
+```sh
+scripts/switch-route.sh status
+scripts/switch-route.sh route-a
+scripts/switch-route.sh route-b
+```
+
 ## Status
 
 | Stage | Scope | State |
@@ -40,7 +49,10 @@ For a self-contained continuation point in DeepSeek Harness, read
 | 7 | USB/Wi-Fi/audio/baseband/camera/back display | frozen by owner until iOS userspace is available |
 
 Approximate active-stage coverage is **92%**, excluding the deliberately frozen
-step 7. "Userspace proven" means the live HFSX logs show launchd and
+step 7. Route B (efisp/Mu) is not only blocked: it reached `published=2` on
+2026-11-22 and the current Mu BDS failure is a regression; it is **paused by
+the owner**, so do not work on Mu handle enumeration now. See
+[docs/ROUTES-CONSOLIDATED-2026-12-04.md](docs/ROUTES-CONSOLIDATED-2026-12-04.md). "Userspace proven" means the live HFSX logs show launchd and
 SpringBoard. It does not by itself prove that a visible post-GPU lockscreen was
 captured.
 
@@ -79,7 +91,7 @@ timer on this build.
 | 2 DMA / queue ownership | done | list installed and started (`rsr=1`); the controller fetches only the firmware queue region |
 | 3 command completion | done | `TEST UNIT READY lun0: ocs=0 resp=00 scsi=00 db=0` |
 | 4 known-block read | done | `READ(10)` LBA 1 returns `sig=4546492050415254` (EFI PART), `entlba=2 cnt=32 esz=128`; entries parsed, `userdata` at `first=0x4a6328` |
-| 5 root volume | partial | official `SHNGROOT` manifest read through the kernel transport, `img=0x1f3800000`, `w0=0x14fe08600`, `w1=0xa3800000`, `bounds=1 ord=1`; OS window block 4 returns `NXSB`; publishing the windows as `IOMedia` is next |
+| 5 root volume | partial | official `SHNGROOT` manifest read through the kernel transport, `img=0x1f3800000`, `w0=0x14fe08600`, `w1=0xa3800000`, `bounds=1 ord=1`; OS window block 4 returns `NXSB`; both windows were later published (`published=2`, 2026-11-22) |
 | 6 persistence, 7 performance | deferred until iOS starts (owner decision) | |
 
 The official `./unixnu userdata` image (7.8 GiB, `SHNGROOT` v1, OS 5,635,081,728 B at
@@ -255,6 +267,8 @@ Write order and rollback are in
 
 - [docs/TASKS-AND-ISSUES.md](docs/TASKS-AND-ISSUES.md) — authoritative task, issue, uncertainty and progress ledger
 - [docs/BOOT-ROUTES.md](docs/BOOT-ROUTES.md) — exact `ABL -> boot_a` and `efisp -> Mu` operations and code map
+- [docs/ROUTES-CONSOLIDATED-2026-12-04.md](docs/ROUTES-CONSOLIDATED-2026-12-04.md) — consolidated route status and the `published=2` regression boundary
+- [docs/ROUTE-B-CONTINUE-2026-12-04.md](docs/ROUTE-B-CONTINUE-2026-12-04.md) — paused Route B resume procedure
 - [docs/CLEANUP-2026-12-01.md](docs/CLEANUP-2026-12-01.md) — failed-artifact cleanup and retained success evidence
 - [docs/PROVEN-ROUTE-2026-11-23.md](docs/PROVEN-ROUTE-2026-11-23.md) — current device-proven route, hashes, root repair, QEMU and 9008 readback evidence
 - [docs/TASKS.md](docs/TASKS.md) — consolidated task and status log

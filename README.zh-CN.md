@@ -25,6 +25,14 @@ bootloader -> boot_a shim loader
 在 DeepSeek Harness 中继续工作前，先读取
 [HANDOFF-2026-12-03.md](docs/HANDOFF-2026-12-03.md)。
 
+仓库默认是路线 A。两条路线的 board、defconfig 和 XNU patch series 可整体切换：
+
+```sh
+scripts/switch-route.sh status
+scripts/switch-route.sh route-a
+scripts/switch-route.sh route-b
+```
+
 ## 当前进度
 
 | 阶段 | 内容 | 状态 |
@@ -37,7 +45,7 @@ bootloader -> boot_a shim loader
 | 6 | 存储与驱动 | 39 段固定 extent HFSX `ufsroot0`；显示/触摸/HID/CPU 代码在成功内核中 |
 | 7 | USB/Wi-Fi/音频/基带/相机/背屏 | 按你的要求冻结，等 iOS 用户态可用后再做 |
 
-排除冻结的第 7 步后，当前活动阶段工程覆盖度约 **92%**。“用户态已证明”
+排除冻结的第 7 步后，当前活动阶段工程覆盖度约 **92%**。路线 B（efisp/Mu）不是只卡在 Mu：2026-11-22 曾到 `published=2`，当前 Mu BDS 失败属于回归；该线**已由用户暂停**，当前不要投入 Mu 句柄枚举；见 [docs/ROUTES-CONSOLIDATED-2026-12-04.md](docs/ROUTES-CONSOLIDATED-2026-12-04.md)。“用户态已证明”
 指实际 HFSX 日志显示 launchd 与 SpringBoard 运行，不等于已经取得 GPU 修复
 后的可见锁屏截图。
 
@@ -180,6 +188,8 @@ efisp 是另一条独立诊断路线，不使用 `boot_a`：
 
 - [docs/TASKS-AND-ISSUES.zh-CN.md](docs/TASKS-AND-ISSUES.zh-CN.md) — 权威任务、问题、存疑项与整体进度
 - [docs/BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md) — `ABL -> boot_a` 与 `efisp -> Mu` 的准确步骤和代码索引
+- [docs/ROUTES-CONSOLIDATED-2026-12-04.md](docs/ROUTES-CONSOLIDATED-2026-12-04.md) — 两条路线整合状态与 `published=2` 回归边界
+- [docs/ROUTE-B-CONTINUE-2026-12-04.md](docs/ROUTE-B-CONTINUE-2026-12-04.md) — 已暂停的路线 B 续作步骤
 - [docs/CLEANUP-2026-12-01.md](docs/CLEANUP-2026-12-01.md) — 失败产物清理与保留的成功证据
 - [docs/TASKS.md](docs/TASKS.md) — 任务与状态汇总
 - [docs/INTEGRATION-2026-11-22.md](docs/INTEGRATION-2026-11-22.md) — 框架补丁与可复现整合记录

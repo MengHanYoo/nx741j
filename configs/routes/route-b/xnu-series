@@ -1,0 +1,26 @@
+# Device XNU patch series (one patch path per line, applied in order, # starts a comment).
+#
+# 0002: BCM2837 panic log address; 0003: skip security extensions;
+# 0004: trust cache without Image4/AMFI; 0005: skip system state notifications;
+# 0006: duplicate class -> log; 0007/0008: keep prelinked const writable and
+# disable granular protection rewrites (bring-up); 0009: waitForService watchdog;
+# 0010: PE_create_console uses kPEAcquireScreen so kprintf reaches the panel.
+0002-bcm2837-drop-panic-log-paddr.patch
+0003-skip-security-extensions.patch
+0004-trustcache-without-image4.patch
+0005-skip-system-state-notifications.patch
+0006-duplicate-class-log.patch
+0007-plk-data-const-writable.patch
+0009-waitforservice-watchdog.patch
+0010-console-acquire-screen.patch
+0011-skip-image4-load.patch
+0012-disable-native-aes-personality.patch
+0014-kpc-register-idempotent.patch
+0015-iodevicetree-null-interrupt-parent.patch
+0016-kext-load-heartbeat.patch
+0017-kext-failure-panic.patch
+0018-prelinked-duplicate-class.patch
+0019-skip-image4-start.patch
+0021-console-log-capture.patch
+0022-sweet-ufs-port.patch
+0023-ufs-iova0.patch

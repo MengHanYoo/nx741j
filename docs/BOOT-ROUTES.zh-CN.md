@@ -4,6 +4,10 @@
 
 手机有两个互相独立的入口，必须分开诊断和测试。
 
+> 2026-12-04 整合视图：[ROUTES-CONSOLIDATED-2026-12-04.md](ROUTES-CONSOLIDATED-2026-12-04.md)。
+> 路线 B 不是只卡在 Mu：2026-11-22 曾到 `published=2`，当前 Mu BDS 失败是回归。
+> **路线 B 已由用户暂停：当前不要投入 Mu 句柄枚举。**
+
 | 路线 | 入口 | 当前用途 | 状态 |
 |---|---|---|---|
 | A | `ABL -> boot_a Image -> SWEETXNU -> XNU -> HFSX ufsroot0` | 已验证的 iOS 开发路线 | 用户态已证明；GPU 修复后的可见画面待确认 |
@@ -11,6 +15,16 @@
 
 测试 `boot_a` 时不要保留自研 P7 efisp；测试 Mu 时不要同时修改
 `boot_a`。
+
+两条路线都已有独立的 board/config/XNU patch series profile：
+
+```sh
+scripts/switch-route.sh status
+scripts/switch-route.sh route-a
+scripts/switch-route.sh route-b
+```
+
+仓库默认是路线 A；路线 B 已由用户暂停。
 
 ## 路线 A：ABL -> boot_a
 
