@@ -5,8 +5,8 @@
 
 ## 0. 前置条件
 
-1. WSL2 可用（当前阻塞：`HCS_E_HYPERV_NOT_INSTALLED`，BIOS SVM 未开 + Windows 虚拟化组件未启用）。
-   恢复后确认 `nproc` 约 16、内存约 20 GB。
+1. WSL2 可用。2026-12-05 已恢复并验收：`nproc=16`、内存约 20 GB、
+   `scripts/check-wsl-env.sh` 返回 PASS。此前提已满足，不再阻塞路线 B。
 2. UniXNU 框架检出在 `/opt/work/nx741j-build/UniXNU`，pin `ba9e14fb46cff0f2d3e8b1a006bd9f849cbd5ce6`。
 3. 手机可进 9008（Firehose），且原厂 efisp 备份在手（`4df183594a63af28...`）。
 

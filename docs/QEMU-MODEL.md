@@ -3,6 +3,11 @@
 用本机收集到的**真实参数**（8 核、256 MiB 交接窗口、真实 payload 的 kernel/ADT/trustcache、
 真实 DarwinBoot）在 QEMU 里走完整条启动链的后半段，避免每次改一点就刷机。
 
+> 2026-12-05 Route A `proven-loader` 闸门已实际跑通：XNU 显示
+> `SWEET GIC: virtual timer INTID 27` 后停在预期
+> `find_gicr_pe_base`。证据、机器参数和哈希见
+> [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md)。
+
 ## 一条命令
 
 ```sh

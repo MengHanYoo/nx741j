@@ -1,5 +1,9 @@
 # WSL alignment — 2026-11-22
 
+> Historical snapshot. Current WSL2 state is recorded in
+> [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md):
+> `processors=16`, `nproc=16`, about 20 GiB RAM, environment gate PASS.
+
 ## Host profile
 
 - CPU: AMD Ryzen 9 5950X, 16C/32T, 3.4 GHz base.

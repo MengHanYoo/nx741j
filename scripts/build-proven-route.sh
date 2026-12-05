@@ -3,6 +3,10 @@
 #
 # The base root must be the original-IPSW-built HFSX image documented in
 # SWEET-ROOT-2026-11-22.md. iosroot-GOLDEN.img is never an input here.
+#
+# HFSX is modified on a local Linux filesystem, then published to ROOT after
+# all checks pass. On WSL, the explicit "loop,rw" mount option can downgrade
+# the loop device to read-only; "loop,force" mounts it read-write as expected.
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -11,6 +15,7 @@ OUT=${OUT:-$REPO/out/proven-route}
 BUILD=${BUILD:-$OUT/build}
 BASE_ROOT=${BASE_ROOT:-$COLLECT/iosroot-artifacts/iosroot-NX741J-20H392-20261122.img}
 ROOT=${ROOT:-$COLLECT/iosroot-artifacts/iosroot-NX741J-20H392-proven-20261122.img}
+ROOT_STAGE=${ROOT_STAGE:-/var/tmp/$(basename "$ROOT")}
 EXTENTS=${EXTENTS:-$COLLECT/_tmp/nx741j-iosroot-extents-20261122.json}
 IPSW_FIRMWARE=${IPSW_FIRMWARE:-/opt/work/ipsw/Firmware}
 KERNEL=${KERNEL:-/opt/work/plk/k39-amfi.macho}
@@ -57,14 +62,15 @@ if ! grep -qw hfsplus /proc/filesystems; then
 	insmod -f /opt/work/wslk-6.18.58.1/fs/hfsplus/hfsplus.ko
 fi
 
-if [[ ! -f $ROOT ]]; then
-	echo "== copy original-IPSW root"
-	cp --sparse=always "$BASE_ROOT" "$ROOT"
+mkdir -p "$(dirname "$ROOT_STAGE")"
+if [[ ! -f $ROOT_STAGE ]]; then
+	echo "== copy original-IPSW root to local work disk"
+	cp --sparse=always "$BASE_ROOT" "$ROOT_STAGE"
 fi
 
 check_known_hfs_state() {
 	local output
-	output=$(fsck.hfsplus -f -n "$ROOT" 2>&1) && return 0
+	output=$(fsck.hfsplus -f -n "$ROOT_STAGE" 2>&1) && return 0
 	if grep -q 'Volume header needs minor repair' <<<"$output" &&
 	   grep -q '^(1, 0)$' <<<"$output"; then
 		return 0
@@ -76,7 +82,14 @@ check_known_hfs_state() {
 check_known_hfs_state
 mkdir -p "$MOUNT"
 if mountpoint -q "$MOUNT"; then umount "$MOUNT"; fi
-mount -t hfsplus -o loop,ro,force "$ROOT" "$MOUNT"
+cleanup_mount() {
+	if mountpoint -q "$MOUNT"; then
+		umount "$MOUNT" || true
+	fi
+}
+trap cleanup_mount EXIT
+
+mount -t hfsplus -o loop,ro,force "$ROOT_STAGE" "$MOUNT"
 needs_patch=0
 [[ -e $MOUNT/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobilegestaltcache ]] ||
 	needs_patch=1
@@ -87,22 +100,30 @@ umount "$MOUNT"
 
 if [[ $needs_patch == 1 ]]; then
 	echo "== apply NX741J userland bring-up"
-	mount -t hfsplus -o loop,rw,force "$ROOT" "$MOUNT"
+	mount -t hfsplus -o loop,force "$ROOT_STAGE" "$MOUNT"
+	mount_opts=$(findmnt -rn -o OPTIONS --target "$MOUNT")
+	if [[ ,$mount_opts, == *,ro,* ]]; then
+		echo "HFSX was mounted read-only; ROOT_STAGE must live on a local Linux filesystem" >&2
+		exit 1
+	fi
 	python3 "$REPO/scripts/apply-nx741j-root-bringup.py" "$MOUNT"
 	python3 "$REPO/scripts/stage-proven-gpu.py" "$MOUNT"
 	sync
 	umount "$MOUNT"
-	fsck.hfsplus -f -y "$ROOT"
+	fsck.hfsplus -f -y "$ROOT_STAGE"
 fi
 check_known_hfs_state
 
 echo "== resolve staged firmware extents"
 FW_RANGES=$OUT/iosfw-ranges.json
 FW_EXTENTS=$OUT/iosfw-extents.json
-IOSFW_INODE=$(fls -f hfs -r -p "$ROOT" | awk '/private\/var\/fuxi\/iosfw.img$/ {print $2; exit}' | tr -d ':')
-[[ -n $IOSFW_INODE ]] || { echo "cannot find staged iosfw inode" >&2; exit 1; }
+IOSFW_INODE_NUMBER=$(fls -f hfs -r -p "$ROOT_STAGE" |
+	awk '/private\/var\/fuxi\/iosfw.img$/ && !found {print $2; found=1}' |
+	tr -d ':')
+[[ -n $IOSFW_INODE_NUMBER ]] || { echo "cannot find staged iosfw inode" >&2; exit 1; }
+IOSFW_INODE="iosfw:$IOSFW_INODE_NUMBER"
 python3 "$REPO/scripts/hfs-inode-ranges.py" \
-	--snapshot "$ROOT" --extents "$EXTENTS" \
+	--snapshot "$ROOT_STAGE" --extents "$EXTENTS" \
 	--userdata-first-lba "$USERDATA_FIRST" \
 	--inode "$IOSFW_INODE" --out "$FW_RANGES"
 python3 "$REPO/scripts/hfs-file-to-pinfw.py" \
@@ -123,7 +144,7 @@ cp -f "$BUILD/payload.bin" "$OUT/payload.img"
 echo "== static gate"
 python3 "$REPO/scripts/check-proven-route.py" \
 	--boot "$OUT/loader-boot.img" \
-	--root "$ROOT" \
+	--root "$ROOT_STAGE" \
 	--extents "$EXTENTS" \
 	--fw-extents "$FW_EXTENTS" \
 	--adt-tools "$REPO/proven-loader/tools" \
@@ -131,15 +152,28 @@ python3 "$REPO/scripts/check-proven-route.py" \
 
 echo "== root delta"
 python3 "$REPO/scripts/diff-pinned-root.py" \
-	--base "$BASE_ROOT" --target "$ROOT" --extents "$EXTENTS" \
+	--base "$BASE_ROOT" --target "$ROOT_STAGE" --extents "$EXTENTS" \
 	--userdata-first-lba "$USERDATA_FIRST" \
 	--userdata-last-lba "$USERDATA_LAST" \
 	--out "$OUT/root-delta.json"
 rm -rf "$OUT/root-delta"
 python3 "$REPO/scripts/extract-root-delta.py" \
-	--report "$OUT/root-delta.json" --base "$BASE_ROOT" --target "$ROOT" \
+	--report "$OUT/root-delta.json" --base "$BASE_ROOT" --target "$ROOT_STAGE" \
 	--out-dir "$OUT/root-delta"
 
+echo "== publish patched root"
+mkdir -p "$(dirname "$ROOT")"
+if [[ -e $ROOT ]]; then
+	staged_sha=$(sha256sum "$ROOT_STAGE" | awk '{print $1}')
+	published_sha=$(sha256sum "$ROOT" | awk '{print $1}')
+	[[ $staged_sha == "$published_sha" ]] || {
+		echo "refusing to overwrite a different published root: $ROOT" >&2
+		exit 1
+	}
+else
+	cp --sparse=always "$ROOT_STAGE" "$ROOT"
+fi
+
 echo "== ready"
-sha256sum "$ROOT" "$OUT/loader-boot.img" "$OUT/payload.img" \
+sha256sum "$ROOT_STAGE" "$ROOT" "$OUT/loader-boot.img" "$OUT/payload.img" \
 	"$OUT/boot-check.json" "$OUT/root-delta.json"

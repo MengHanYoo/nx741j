@@ -49,17 +49,21 @@ DEVICE_DIR=../UniXNU-nx741j
 
 ## 本机资源分配（2026-11-09）
 
+> 2026-12-05 更新：`.wslconfig` 已改为 `processors=16`；当前 WSL2 实际
+> `nproc=16`、内存约 20 GiB，环境闸门 PASS。下表主机硬件不变，WSL 可见
+> CPU 不再是 24。
+
 | 项 | 值 | 位置 |
 |---|---|---|
 | 主机 | Ryzen 9 5950X（16 核 / 32 线程）、31.9 GB、电源方案"卓越性能" | Windows |
-| WSL2 可见 CPU | **24** | `%USERPROFILE%\.wslconfig` → `[wsl2] processors=24` |
+| WSL2 可见 CPU | **16** | `%USERPROFILE%\.wslconfig` → `[wsl2] processors=16` |
 | WSL2 内存 / swap | 20 GB / 8 GB | 同上；swap 文件已放在 E 盘 |
-| 内核构建并行度 | **`-j 16`（8 核 16 线程）** | 构建树的 `unixnu.local.toml` → `jobs = 16` |
+| 内核构建并行度 | **`-j 16`** | 构建树的 `unixnu.local.toml` → `jobs = 16` |
 
 Linux 构建树的磁盘文件位于 `E:\wsl\Ubuntu\ext4.vhdx`；在 WSL 内仍通过 ext4 路径构建，
 不要把 `.wslconfig` 迁移成直接在 `E:\default-workspace` 的 9p 目录中编译。
 
-验证：`nproc` = 24；构建时 `ps` 抓到 `make … -j16`。改并行度只需改 `unixnu.local.toml` 的
+验证：`nproc` = 16；构建时 `ps` 抓到 `make … -j16`。改并行度只需改 `unixnu.local.toml` 的
 `jobs`（或命令行 `-j N`），改 VM 规格需编辑 `.wslconfig` 后 `wsl --shutdown`。
 
 ext4 构建树上的实测：`./unixnu kernel -j 16` 全量 **158 s**（drvfs 上 25 分钟未完成）。

@@ -8,6 +8,8 @@ and classified here.
 
 The local workspace, uncommitted work, and DeepSeek Harness resume procedure
 are recorded in [HANDOFF-2026-12-03.md](HANDOFF-2026-12-03.md).
+The 2026-12-05 WSL2, original-IPSW rebuild, and QEMU evidence are recorded in
+[WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md).
 
 Status terms:
 
@@ -23,6 +25,9 @@ Status terms:
   slot `_a`, Android 17 `CP2A.260605.016`.
 - The iOS `ABL -> boot_a` userspace path is proven. Live HFSX logs show
   `launchd`, `SpringBoard`, `backboardd`, `lsd`, and DataMigration running.
+- WSL2 is operational with 16 vCPUs, about 20 GiB RAM, and the complete
+  build/QEMU toolchain. A fresh Route A candidate was rebuilt from the original
+  IPSW and passed the static and QEMU gates on 2026-12-05.
 - The previous Apple-logo-only state was traced to a missing
   `NativeAdrenoMetal` plugin, missing `iosfw.img`, and omitted GPU arguments.
   The exact prior plugin and firmware mapping were restored in a verified
@@ -61,7 +66,7 @@ hardware works.
 | NX-004 | Integrate proven loader source into this repository | DONE | `proven-loader/`, `scripts/build-proven-route.sh` | Keep it buildable after cleanup |
 | NX-005 | RAM-only `fastboot boot` path | DONE | `scripts/host/fastboot-boot-proven.ps1`; no flash/erase command | Device must enumerate as fastboot |
 | NX-006 | Static boot/root/extent gate | DONE | `out/proven-route/boot-check-gpu.json` | Re-run after changing boot arguments or extents |
-| NX-007 | Loader/XNU QEMU entry gate | DONE with model limit | QEMU reaches XNU and expected GICR failure | Real-ADT GICR is unavailable in QEMU `virt` |
+| NX-007 | Loader/XNU QEMU entry gate | DONE with model limit | `out/proven-route/rebuild-20261205/qemu-loader/`; QEMU reaches XNU and expected GICR failure | Real-ADT GICR is unavailable in QEMU `virt` |
 | NX-008 | First real-device HFSX mount | DONE | HFSX mount count advanced; files `184164 -> 185376` | None |
 | NX-009 | launchd and core userspace | DONE | SpringBoard, backboardd, lsd and DataMigration logs | None |
 | NX-010 | Restore GPU userspace components | DONE | Plugin SHA-256 `04ddea9f0415db9a2fae067521482aa14a938931c1a576cfcb797f7e48a56edf` | None |
@@ -73,6 +78,7 @@ hardware works.
 | NX-016 | Thermal, sustained GPU, camera and battery policy | OPEN / deferred | Hardware-specific implementation incomplete | Requires real-device runtime evidence |
 | NX-017 | Remove failed boot, payload, QEMU and flash-work artifacts | DONE | Cleanup report `docs/CLEANUP-2026-12-01.md` | None |
 | NX-018 | Tracked board/config/XNU-series profiles for both routes | DONE | `configs/routes/route-a/`, `configs/routes/route-b/`, `scripts/switch-route.sh` | Switch back to route A before unrelated commits |
+| NX-019 | Restore WSL2 and rebuild Route A from the original IPSW | DONE | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`; boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` | New candidate has not been device-tested; NX-011 remains open |
 
 ## Known issues and constraints
 
@@ -120,26 +126,25 @@ This is recorded as a model limitation, not an NX741J boot failure.
 
 ### Current host
 
-The WSL configuration was corrected from `processors=24` to `processors=16`
-for the 8-core/16-thread host. WSL2 still cannot start in this execution
-session because Windows reports `HCS_E_HYPERV_NOT_INSTALLED`. This is a host
-virtualization/Hyper-V availability issue, not a source or QEMU bug. The
-source-level shell/Python/PowerShell gates remain runnable, and the last
-successful repository-local payload/boot build is retained.
+The host is an AMD Ryzen 9 5950X with 16 cores / 32 logical processors.
+`.wslconfig` deliberately gives WSL 16 vCPUs, 20 GB RAM, and 8 GB swap, leaving
+the remaining CPU capacity and about 12 GiB RAM for Windows. WSL2 is running;
+`vmcompute` and `hns` are active, and `scripts/check-wsl-env.sh` returns PASS.
 
-Read-only host inspection currently reports:
+Current read-only inspection reports:
 
 ```text
-HypervisorPresent=False
-VirtualizationFirmwareEnabled=False
+HypervisorPresent=True
+VirtualizationFirmwareEnabled=True
 NumberOfCores=16
-NumberOfLogicalProcessors=16
-SecondLevelAddressTranslationExtensions=True
+NumberOfLogicalProcessors=32
 ```
 
-The next host-side action requires enabling AMD-V/SVM in firmware and the
-Windows virtualization features, followed by a reboot. Software alone cannot
-enable WSL2 while firmware virtualization is disabled.
+When Hyper-V owns virtualization, WMI may report
+`VMMonitorModeExtensions=False` and
+`SecondLevelAddressTranslationExtensions=False`; that is not evidence that
+firmware virtualization is disabled. Runtime WSL2 startup, service state, and
+the environment gate are authoritative.
 
 ## Questions and assumptions
 
@@ -158,14 +163,18 @@ enable WSL2 while firmware virtualization is disabled.
 
 | Artifact | SHA-256 |
 |---|---|
-| Original root built from IPSW | `7fd949bb026ef84d22bf316f28c41234358e41c65e4f393e1a3d1ffe1731b6ea` |
-| First patched root | `dd7dee484eee2faf03484f5c9726682ed562fe7163dd3a362d167454df280ac4` |
-| GPU target root | `dc0a1d9fb4c7eefe1c8a36d7e1a2684a86d7d8f402340a08e98f2a88436e51b1` |
-| Proven payload | `e701e8a04b2db0786813f5b5daf734b0790dede279e932f5c76baee30542629e` |
-| Proven `boot_a` | `1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398` |
+| 2026-11-22 original root built from the IPSW | `7fd949bb026ef84d22bf316f28c41234358e41c65e4f393e1a3d1ffe1731b6ea` |
+| 2026-11-22 first patched root | `dd7dee484eee2faf03484f5c9726682ed562fe7163dd3a362d167454df280ac4` |
+| 2026-11-22 GPU target root | `dc0a1d9fb4c7eefe1c8a36d7e1a2684a86d7d8f402340a08e98f2a88436e51b1` |
+| 2026-11-23 device-proven payload | `e701e8a04b2db0786813f5b5daf734b0790dede279e932f5c76baee30542629e` |
+| 2026-11-23 device-proven `boot_a` | `1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398` |
 | Metal plugin | `04ddea9f0415db9a2fae067521482aa14a938931c1a576cfcb797f7e48a56edf` |
 | Stock efisp | `4df183594a63af28c681e48b1d9fdb0305ee055ea8fde92118a1e0af7a5f6f17` |
 | Android restore `boot_a` | `3d988255d51fdaf7d6ae46fc3a36373d37e88bf52e8b437557d12b0148a90cf7` |
+| 2026-12-05 base root from the original IPSW | `b2eaefb9f80937bdabdaa9ac3374817de3a47a2a2d4142137d6e9024a9a70307` |
+| 2026-12-05 patched-root candidate | `ec2afaeb60e545c657417a138bb0ecfba06d6466ce3639b56d9a5432ad35ecf4` |
+| 2026-12-05 payload candidate | `78190204a5625ce3fe5f8489964fc1da29bf6b56226132721f9bc24daf36e5c4` |
+| 2026-12-05 boot candidate | `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` |
 
 ## Evidence and operational documents
 
@@ -181,3 +190,5 @@ enable WSL2 while firmware virtualization is disabled.
 - [EFISP-ROUTE-ANALYSIS.md](EFISP-ROUTE-ANALYSIS.md) - efisp constraints and
   rollback.
 - [QEMU-MODEL.md](QEMU-MODEL.md) - what the QEMU test does and does not model.
+- [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md) -
+  WSL2 host state, original-IPSW rebuild, fixes, and QEMU evidence.

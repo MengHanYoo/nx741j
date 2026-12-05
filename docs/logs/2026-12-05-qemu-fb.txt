@@ -1,0 +1,19 @@
+kprintf initialized
+Serial mode specified: 00000003
+initialize_screen: b=FC800000, w=000004C0, h=00000A80, r=00001300, d=0000000
+0
+pe_arm_init_interrupts: args: 0xfffffff007b62730
+pe_arm_map_interrupt_controller: soc_phys:  0x1000000
+pe_arm_map_interrupt_controller: failed to find the interrupt-controller.
+pe_arm_init_debug: failed to find cpu-debug-interface
+SWEET GIC: virtual timer INTID 27
+panic(cpu 0 caller 0xfffffff007b0d720): find_gicr_pe_base: cannot find GICR
+base for core 0 @pe_fiq.c:89
+Original panic string:
+Nested panic detected - entry count: 2 panic_caller: 0xfffffff007a7bf24
+Nested panic detected - entry count: 3 panic_caller: 0xfffffff007a7bf24
+Nested panic detected - entry count: 4 panic_caller: 0xfffffff007a7bf24
+Nested panic count exceeds limit 5, machine will reset or spin
+
+In Nested panic stall. Stage 2 bailout. Please go to https://panic.apple.com
+ to report this panic

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "boot": "/mnt/e/default-workspace/z80u-collect/repos/UniXNU-nx741j/out/proven-route/rebuild-20261205/loader-boot.img",
+  "boot_sha256": "797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c",
+  "loader_image_bytes": 54323648,
+  "payload_bytes": 54274496,
+  "payload_sha256": "78190204a5625ce3fe5f8489964fc1da29bf6b56226132721f9bc24daf36e5c4",
+  "payload_segments": 16,
+  "cmdline": "debug=0xc serial=3 cpus=8 keepsyms=1 -enable_kprintf_spam -noprogress rd=ufsroot0 ufsrw=1 rootrw=1 unentitled_ios_sim_launch=1 ignition_level=1 wdt_test=no_user_checkin launchd_unsecure_cache=1 wdt=-1 sweetfb_hz=30 sweetfb_fill=1 pandora_scanout=0 pandora_touch_gpio117=0 pandora_gpu=14 pandora_gpu_metal=1 sweetsample=MobileGestaltHel,containermanage,cfprefsd,lsd,SpringBoard",
+  "adt_bytes": 23112,
+  "adt_sha256": "238f3158e6f0e8cc41f57e953f51436c456deaf5403fb0b2a91e85462147900a",
+  "root_extents": 39,
+  "root_blocks": 4194304,
+  "trustcache_modules": 2,
+  "trustcache_entries": [
+    2761,
+    91
+  ],
+  "firmware_extents": {
+    "extents": 1,
+    "blocks": 512
+  },
+  "trustcache_phys": 37693931520,
+  "phys_base": 37580963840,
+  "mem_size": 5367660544,
+  "entry": 18446744005111772296,
+  "root_sha256": "ec2afaeb60e545c657417a138bb0ecfba06d6466ce3639b56d9a5432ad35ecf4"
+}

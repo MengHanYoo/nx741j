@@ -1,12 +1,15 @@
 # NX741J 两条启动路线
 
-更新时间：2026-12-01
+更新时间：2026-12-05
 
 手机有两个互相独立的入口，必须分开诊断和测试。
 
 > 2026-12-04 整合视图：[ROUTES-CONSOLIDATED-2026-12-04.md](ROUTES-CONSOLIDATED-2026-12-04.md)。
 > 路线 B 不是只卡在 Mu：2026-11-22 曾到 `published=2`，当前 Mu BDS 失败是回归。
 > **路线 B 已由用户暂停：当前不要投入 Mu 句柄枚举。**
+> 2026-12-05：Route A 已从原始 20H392 IPSW 重新构建并通过静态/QEMU 闸门；
+> 新候选尚未上机，详见
+> [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md)。
 
 | 路线 | 入口 | 当前用途 | 状态 |
 |---|---|---|---|
@@ -75,6 +78,7 @@ sudo ./scripts/build-proven-route.sh
 |---|---|
 | 原始 IPSW HFSX 根卷 | `BASE_ROOT` |
 | 修补后的根卷 | `ROOT` |
+| 本地可写工作根卷 | `ROOT_STAGE`，默认 `/var/tmp/<ROOT basename>` |
 | 固定 extent 表 | `EXTENTS` |
 | 预链接 XNU | `KERNEL` |
 | iPhone X 产品树 | `D22AP_ADT` |
@@ -86,12 +90,16 @@ sudo ./scripts/build-proven-route.sh
 
 脚本会：
 
-1. 若修补根卷不存在，从原始 IPSW 根卷复制；
+1. 若本地 `ROOT_STAGE` 不存在，从原始 IPSW 根卷复制到 Linux 本地文件系统；
 2. 加入 MobileGestalt、launchd/SpringBoard 和 GPU 修复；
 3. 通过固定 extent 表解析 `iosfw.img`；
 4. 构建 SWEETXNU payload 与 `loader-boot.img`；
 5. 跑静态闸门；
 6. 输出精确根卷写入差异。
+7. 全部检查通过后才发布到 E 盘的 `ROOT`，不会覆盖不同哈希的旧成品。
+
+WSL 上应使用 `mount -o loop,force`。显式的 `loop,rw` 组合可能被挂载助手
+降级为只读；脚本会在修改前检查实际挂载选项并 fail-closed。
 
 典型产物：
 
@@ -137,6 +145,14 @@ sudo ./scripts/run-proven-loader-qemu.sh 90
 
 预期是 loader 和 XNU 能执行，随后在 `find_gicr_pe_base` 停止，因为
 QEMU `virt` 不模拟 NX741J 的 `GICR@0x17080000`。这是模型边界，不是真机通过。
+需要保留旧证据时，用 `EVIDENCE` 和 `WORK` 指向新目录：
+
+```sh
+sudo env BOOT_OUT=/path/to/build \
+  EVIDENCE=/path/to/new-qemu-evidence \
+  WORK=/var/tmp/new-qemu-work \
+  ./scripts/run-proven-loader-qemu.sh 90
+```
 
 ### RAM-only 启动
 

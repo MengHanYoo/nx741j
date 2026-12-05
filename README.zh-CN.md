@@ -22,6 +22,8 @@ bootloader -> boot_a shim loader
 
 完整任务总账见 [TASKS-AND-ISSUES.zh-CN.md](docs/TASKS-AND-ISSUES.zh-CN.md)，
 两条入口的准确操作步骤见 [BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md)。
+2026-12-05 的 WSL2 环境、原始 IPSW 重建和 QEMU 证据见
+[WSL2-REBUILD-QEMU-2026-12-05.md](docs/WSL2-REBUILD-QEMU-2026-12-05.md)。
 在 DeepSeek Harness 中继续工作前，先读取
 [HANDOFF-2026-12-03.md](docs/HANDOFF-2026-12-03.md)。
 

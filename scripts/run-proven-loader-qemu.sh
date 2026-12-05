@@ -4,11 +4,18 @@ set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 BOOT_OUT=${BOOT_OUT:-$REPO/out/proven-route/build}
-EVIDENCE=$REPO/out/proven-route/qemu-loader
-WORK=/opt/work/proven-loader-qemu
+EVIDENCE=${EVIDENCE:-$REPO/out/proven-route/qemu-loader}
+WORK=${WORK:-/opt/work/proven-loader-qemu}
 SECS=${1:-90}
 KERNEL=${KERNEL:-/opt/work/plk/k39-amfi.macho}
 
+case $WORK in
+	/var/tmp/?*|/opt/work/?*) ;;
+	*)
+		echo "refusing unsafe WORK path: $WORK" >&2
+		exit 1
+		;;
+esac
 [[ -f $BOOT_OUT/Image && -f $BOOT_OUT/payload.bin ]] || {
 	echo "missing proven loader image/payload" >&2
 	exit 1

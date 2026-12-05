@@ -1,6 +1,6 @@
 # NX741J boot routes
 
-Updated: 2026-12-01
+Updated: 2026-12-05
 
 The phone has two independent entry mechanisms. They must be diagnosed and
 tested separately.
@@ -8,6 +8,9 @@ tested separately.
 > Consolidated status view (2026-12-04): [ROUTES-CONSOLIDATED-2026-12-04.md](ROUTES-CONSOLIDATED-2026-12-04.md).
 > Route B is not only blocked: it reached `published=2` on 2026-11-22; the current Mu BDS failure is a regression.
 > **Route B is paused by the owner: do not spend time on Mu handle enumeration now.**
+> 2026-12-05: Route A was rebuilt from the original 20H392 IPSW and passed the
+> static/QEMU gates. The new candidate is not yet device-tested; see
+> [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md).
 
 | Route | Entry | Current use | State |
 |---|---|---|---|
@@ -76,6 +79,7 @@ The default inputs are declared at the top of the script:
 |---|---|
 | Original-IPSW HFSX root | `BASE_ROOT` |
 | Patched root | `ROOT` |
+| Local writable working root | `ROOT_STAGE`, defaults to `/var/tmp/<ROOT basename>` |
 | Fixed extent table | `EXTENTS` |
 | Prelinked XNU | `KERNEL` |
 | iPhone X product tree | `D22AP_ADT` |
@@ -88,12 +92,18 @@ If `BASE_ROOT` is absent, the script invokes
 
 The script:
 
-1. copies the original-IPSW root if the patched root does not exist;
+1. copies the original-IPSW root to local `ROOT_STAGE` if it does not exist;
 2. applies the MobileGestalt, launchd/SpringBoard and GPU repair;
 3. resolves `iosfw.img` through the pinned extent table;
 4. builds the SWEETXNU payload and `loader-boot.img`;
 5. runs the static gate;
 6. emits the exact root write delta.
+7. publishes to E-drive `ROOT` only after every check passes, and refuses to
+   overwrite a different published hash.
+
+On WSL, use `mount -o loop,force`. The explicit `loop,rw` combination can be
+downgraded to read-only by the mount helper; the script checks the effective
+mount options and fails closed before modification.
 
 Typical output:
 
@@ -141,6 +151,14 @@ sudo ./scripts/run-proven-loader-qemu.sh 90
 The expected result is that the loader and XNU execute. QEMU then stops in
 `find_gicr_pe_base` because its `virt` machine does not model the NX741J
 `GICR@0x17080000`. This is a model boundary, not a hardware pass.
+Use `EVIDENCE` and `WORK` to preserve an older run in a separate directory:
+
+```sh
+sudo env BOOT_OUT=/path/to/build \
+  EVIDENCE=/path/to/new-qemu-evidence \
+  WORK=/var/tmp/new-qemu-work \
+  ./scripts/run-proven-loader-qemu.sh 90
+```
 
 ### RAM-only start
 

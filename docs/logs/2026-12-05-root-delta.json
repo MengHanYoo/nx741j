@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "base": "/mnt/e/default-workspace/z80u-collect/iosroot-artifacts/iosroot-NX741J-20H392-base-20261205.img",
+  "target": "/var/tmp/iosroot-proven-20261205.img",
+  "extents": "/mnt/e/default-workspace/z80u-collect/_tmp/nx741j-iosroot-extents-20261122.json",
+  "target_size": 17179869184,
+  "target_sha256": "ec2afaeb60e545c657417a138bb0ecfba06d6466ce3639b56d9a5432ad35ecf4",
+  "changed_blocks": 5568,
+  "changed_bytes": 22806528,
+  "range_count": 18,
+  "userdata_first_lba": 4875048,
+  "userdata_last_lba": 248838138,
+  "ranges": [
+    {
+      "logical_start": 0,
+      "userdata_start_lba": 5743400,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0000.bin"
+    },
+    {
+      "logical_start": 249856,
+      "userdata_start_lba": 5743461,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0001.bin"
+    },
+    {
+      "logical_start": 385024,
+      "userdata_start_lba": 5743494,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0002.bin"
+    },
+    {
+      "logical_start": 752361472,
+      "userdata_start_lba": 5927082,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0003.bin"
+    },
+    {
+      "logical_start": 752369664,
+      "userdata_start_lba": 5927084,
+      "blocks": 2,
+      "bytes": 8192,
+      "file": "range-0004.bin"
+    },
+    {
+      "logical_start": 758579200,
+      "userdata_start_lba": 5928600,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0005.bin"
+    },
+    {
+      "logical_start": 911638528,
+      "userdata_start_lba": 5965968,
+      "blocks": 2,
+      "bytes": 8192,
+      "file": "range-0006.bin"
+    },
+    {
+      "logical_start": 7217123328,
+      "userdata_start_lba": 9311729,
+      "blocks": 2,
+      "bytes": 8192,
+      "file": "range-0007.bin"
+    },
+    {
+      "logical_start": 7217139712,
+      "userdata_start_lba": 9311733,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0008.bin"
+    },
+    {
+      "logical_start": 7217172480,
+      "userdata_start_lba": 9311741,
+      "blocks": 2,
+      "bytes": 8192,
+      "file": "range-0009.bin"
+    },
+    {
+      "logical_start": 7217188864,
+      "userdata_start_lba": 9311745,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0010.bin"
+    },
+    {
+      "logical_start": 7221243904,
+      "userdata_start_lba": 9312735,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0011.bin"
+    },
+    {
+      "logical_start": 7224070144,
+      "userdata_start_lba": 9313425,
+      "blocks": 2,
+      "bytes": 8192,
+      "file": "range-0012.bin"
+    },
+    {
+      "logical_start": 8056352768,
+      "userdata_start_lba": 9516619,
+      "blocks": 1,
+      "bytes": 4096,
+      "file": "range-0013.bin"
+    },
+    {
+      "logical_start": 8056369152,
+      "userdata_start_lba": 9516623,
+      "blocks": 156,
+      "bytes": 638976,
+      "file": "range-0014.bin"
+    },
+    {
+      "logical_start": 12526727168,
+      "userdata_start_lba": 10608531,
+      "blocks": 4833,
+      "bytes": 19795968,
+      "file": "range-0015.bin"
+    },
+    {
+      "logical_start": 12546531328,
+      "userdata_start_lba": 10613366,
+      "blocks": 87,
+      "bytes": 356352,
+      "file": "range-0016.bin"
+    },
+    {
+      "logical_start": 12546891776,
+      "userdata_start_lba": 10613454,
+      "blocks": 473,
+      "bytes": 1937408,
+      "file": "range-0017.bin"
+    }
+  ]
+}
