@@ -79,6 +79,7 @@ hardware works.
 | NX-017 | Remove failed boot, payload, QEMU and flash-work artifacts | DONE | Cleanup report `docs/CLEANUP-2026-12-01.md` | None |
 | NX-018 | Tracked board/config/XNU-series profiles for both routes | DONE | `configs/routes/route-a/`, `configs/routes/route-b/`, `scripts/switch-route.sh` | Switch back to route A before unrelated commits |
 | NX-019 | Restore WSL2 and rebuild Route A from the original IPSW | DONE | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`; boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` | New candidate has not been device-tested; NX-011 remains open |
+| NX-020 | Fix the `vfs_mountroot -> calling setconf` hang | Root cause closed; correct-root write pending | Mountroot was zeroed; the November postboot snapshot also had a zero-filled `/sbin/launchd`, causing process 1 `ENOEXEC`; a process-1 content gate now rejects it, and the `ec2afaeb…` original-IPSW rebuild passes the static gate | Write the correct root's 39 extents in 9008 and confirm process 1 no longer fails |
 
 ## Known issues and constraints
 

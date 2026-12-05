@@ -10,8 +10,9 @@
 > 2026-12-05：Route A 已从原始 20H392 IPSW 重新构建并通过静态/QEMU 闸门；
 > 新候选尚未上机，详见
 > [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md)。
-> 同日已用原始 extent 表把被 Android 启动清零的 16 GiB `ufsroot0`
-> 逐段恢复到设备；39/39 段回读一致，详见下文“`calling setconf` 恢复”。
+> 同日用原始 extent 表恢复 `ufsroot0` 时发现 11 月抓取的后启动快照
+> `/sbin/launchd` 已全零；现已加入进程 1 内容闸门并改用原始 IPSW 重建的
+> `ec2afaeb…` 根卷，详见下文“`calling setconf` 恢复”。
 
 | 路线 | 入口 | 当前用途 | 状态 |
 |---|---|---|---|
@@ -225,19 +226,23 @@ bsd_init:vfs_mountroot->bsd_init:calling setconf
 
 2026-12-05 的实测：
 
-- 根镜像：`out/proven-route/postboot-hfs-staged.img`，17,179,869,184 字节；
+- 根镜像：
+  `iosroot-artifacts/iosroot-NX741J-20H392-proven-20261205.img`，
+  17,179,869,184 字节；
 - 镜像 SHA-256：
-  `dc0a1d9fb4c7eefe1c8a36d7e1a2684a86d7d8f402340a08e98f2a88436e51b1`；
+  `ec2afaeb60e545c657417a138bb0ecfba06d6466ce3639b56d9a5432ad35ecf4`；
 - 39 个 extent，范围 `userdata` LBA 4,875,048..248,838,138；
-- 恢复后 39/39 段逐段 SHA-256 回读一致，HFSX 签名为 `HX`；
-- 报告：`out/proven-route/root-extent-write-20261205-120146/report.json`。
+- `/sbin/launchd` SHA-256 必须为
+  `12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c`；
+- 旧的 `postboot-hfs-staged.img`（`dc0a1d9f…`）虽然整卷自洽，但
+  `/sbin/launchd` 已被清零，进程 1 执行时返回 `ENOEXEC`，禁止使用。
 
 设备处于 9008，且当前 Firehose 会话已加载时，只读预检：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\scripts\host\write-iosroot-extents-9008.ps1 `
-  -Image E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\postboot-hfs-staged.img `
+  -Image E:\default-workspace\z80u-collect\iosroot-artifacts\iosroot-NX741J-20H392-proven-20261205.img `
   -ExtentsJson E:\default-workspace\z80u-collect\_tmp\nx741j-iosroot-extents-20261122.json `
   -PreflightOnly -SkipSahara -SkipConfigure
 ```
@@ -247,14 +252,15 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\scripts\host\write-iosroot-extents-9008.ps1 `
-  -Image E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\postboot-hfs-staged.img `
+  -Image E:\default-workspace\z80u-collect\iosroot-artifacts\iosroot-NX741J-20H392-proven-20261205.img `
   -ExtentsJson E:\default-workspace\z80u-collect\_tmp\nx741j-iosroot-extents-20261122.json `
   -SkipSahara -SkipConfigure
 ```
 
 该工具只写固定 extent 覆盖的 `userdata` 块；不改 GPT、`boot_a`、`efisp`
-或 extent 外区域。复位后应先寻找 `BSD root: ufsroot0` 和
-`hfs: mounted iOSRoot`，再判断 GPU/锁屏。
+或 extent 外区域。写入前会通过 `scripts/verify-proven-root.sh` 校验
+`/sbin/launchd` 内容。复位后应先寻找 `BSD root: ufsroot0` 和
+`hfs: mounted iOSRoot`，并确认进程 1 不再返回 `ENOEXEC`。
 
 ### 运行证据
 

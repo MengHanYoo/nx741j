@@ -10,7 +10,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Image,
     [Parameter(Mandatory = $true)][string]$ExtentsJson,
-    [string]$ExpectedSha256 = 'dc0a1d9fb4c7eefe1c8a36d7e1a2684a86d7d8f402340a08e98f2a88436e51b1',
+    [string]$ExpectedSha256 = 'ec2afaeb60e545c657417a138bb0ecfba06d6466ce3639b56d9a5432ad35ecf4',
     [long]$ExpectedSize = 17179869184,
     [long]$UserdataFirstLba = 4875048,
     [long]$UserdataLastLba = 248838138,
@@ -21,6 +21,7 @@ param(
     [switch]$NoReboot,
     [switch]$SkipSahara,
     [switch]$SkipConfigure,
+    [switch]$SkipRootContentGate,
     [switch]$KeepWork
 )
 
@@ -52,6 +53,36 @@ function Get-EdlPort {
         return 'COM' + $matches[1]
     }
     return $null
+}
+
+function ConvertTo-WslPath([string]$Path) {
+    $resolved = (Resolve-Path -LiteralPath $Path).Path
+    if ($resolved -match '^([A-Za-z]):\\(.*)$') {
+        return '/mnt/' + $matches[1].ToLowerInvariant() + '/' +
+            $matches[2].Replace('\', '/')
+    }
+    return $resolved.Replace('\', '/')
+}
+
+function Assert-RootContent([string]$Path) {
+    $wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue
+    if (-not $wsl) { Fail 'wsl.exe is required for the root content gate' }
+    $gate = Join-Path $Repo 'scripts\verify-proven-root.sh'
+    if (-not (Test-Path -LiteralPath $gate)) {
+        Fail ('missing root content gate: ' + $gate)
+    }
+    $wslGate = ConvertTo-WslPath $gate
+    $wslImage = ConvertTo-WslPath $Path
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = (& $wsl.Source bash $wslGate $wslImage 2>&1) -join "`n"
+        $gateExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    Log ('root content gate: ' + (($output -split "`n" | Where-Object { $_.Trim() }) -join ' | '))
+    if ($gateExit -ne 0) { Fail 'root content gate rejected the image' }
 }
 
 function Get-Sha256At([string]$Path, [long]$Offset, [long]$Length) {
@@ -170,6 +201,9 @@ if (-not (Test-Path -LiteralPath $Image)) { Fail ('missing image: ' + $Image) }
 if (-not (Test-Path -LiteralPath $ExtentsJson)) { Fail ('missing extents: ' + $ExtentsJson) }
 if ((Get-Item -LiteralPath $Image).Length -ne $ExpectedSize) {
     Fail 'local root image size is not 16 GiB'
+}
+if (-not $SkipRootContentGate) {
+    Assert-RootContent $Image
 }
 
 $imageSha = (Get-FileHash -LiteralPath $Image -Algorithm SHA256).Hash.ToLowerInvariant()

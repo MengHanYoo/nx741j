@@ -51,10 +51,12 @@ scripts/switch-route.sh route-b
 指实际 HFSX 日志显示 launchd 与 SpringBoard 运行，不等于已经取得 GPU 修复
 后的可见锁屏截图。
 
-最后一次确认的设备操作是用原始 39-extent 表恢复被 Android 清零的 16 GiB
-`ufsroot0`：镜像 SHA-256 为 `dc0a1d9f…`，39/39 段回读一致，HFSX 签名为
-`HX`，随后设备已复位。该操作只改固定 `userdata` extent，不改
-`boot_a`、efisp 或 GPT。手机当前画面仍须直接观测；详细命令见
+最后一次真机启动已越过 `vfs_mountroot`，但 11 月抓取的后启动根快照中
+`/sbin/launchd` 已全零，进程 1 因 `ENOEXEC` panic。正确根卷为从原始 IPSW
+重建的 `iosroot-NX741J-20H392-proven-20261205.img`，SHA-256
+`ec2afaeb…`，其 `/sbin/launchd` 为 `12370e5e…`。恢复工具现在写盘前强制
+校验该文件，并且只改固定 `userdata` extent，不改 `boot_a`、efisp 或 GPT。
+详细命令见
 [BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md) 的
 “`calling setconf` 恢复”。
 

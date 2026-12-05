@@ -73,7 +73,7 @@
 | NX-017 | 清理失败启动、payload、QEMU 与刷写残留 | 完成 | `docs/CLEANUP-2026-12-01.md` | 无 |
 | NX-018 | 两条路线的 board/config/XNU series 整合 | 完成 | `configs/routes/route-a/`、`configs/routes/route-b/`、`scripts/switch-route.sh` | 构建后切回路线 A 再提交无关代码 |
 | NX-019 | 恢复 WSL2，并从原始 IPSW 重建 Route A | 完成 | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`；boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` | 新候选尚未上机；真机验收仍归 NX-011 |
-| NX-020 | 修复 `vfs_mountroot -> calling setconf` 无限等待 | 完成（设备数据已恢复） | Android 使用 userdata 后首个 root extent 被清零；39/39 段写回并逐段回读一致，HFSX `HX`；`out/proven-route/root-extent-write-20261205-120146/report.json` | 复位后屏幕确认越过 mountroot；可见锁屏仍归 NX-011 |
+| NX-020 | 修复 `vfs_mountroot -> calling setconf` 无限等待 | 根因已闭环，待正确根卷写机 | 已证明 mountroot 被清零；11 月后启动快照 `/sbin/launchd` 全零导致新 panic `ENOEXEC`；已加入进程 1 内容闸门，正确候选 `ec2afaeb…` 通过静态闸门 | 在 9008 写入正确候选的 39 段并确认不再出现进程 1 `ENOEXEC` |
 
 ## 已知问题与约束
 

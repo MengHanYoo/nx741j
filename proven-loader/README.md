@@ -63,10 +63,14 @@ python3 ../scripts/check-proven-route.py \
 
 The static gate checks Android boot v4, zero ramdisk, ARM64 Image size,
 `SWEETXNU`, all segments, root/firmware extent mappings, boot arguments, trust
-caches and the HFSX root hash.
+caches and the HFSX root hash. `verify-proven-root.sh` additionally requires
+the pinned non-zero `/sbin/launchd`, so an internally consistent postboot
+snapshot cannot be flashed if process 1 would fail with `ENOEXEC`.
 
 静态闸门检查 Android boot v4、无 ramdisk、ARM64 Image 大小、`SWEETXNU`、
 全部段、根卷/固件 extent、启动参数、trust cache 和 HFSX 根卷哈希。
+`verify-proven-root.sh` 还会校验固定且非零的 `/sbin/launchd`，防止把
+进程 1 会因 `ENOEXEC` 失败的“整卷自洽”后启动快照写回设备。
 
 This route does not use Mu, rawdump, P7, UniXNUDxe or DarwinBoot.
 

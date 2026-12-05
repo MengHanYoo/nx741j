@@ -58,12 +58,13 @@ the owner**, so do not work on Mu handle enumeration now. See
 SpringBoard. It does not by itself prove that a visible post-GPU lockscreen was
 captured.
 
-The last verified device operation restored the 16 GiB `ufsroot0` that Android
-had zeroed, using its original 39-extent table. The image SHA-256 was
-`dc0a1d9f…`, all 39 extents matched on readback, the HFSX signature was `HX`,
-and the phone was then reset. This changed only the fixed `userdata` extents,
-not `boot_a`, efisp, or the GPT. The current screen must still be observed
-directly; see "Recovering from `calling setconf`" in
+The last device boot crossed `vfs_mountroot`, but the November postboot root
+snapshot had a zero-filled `/sbin/launchd`; process 1 then panicked with
+`ENOEXEC`. The correct root is the original-IPSW rebuild
+`iosroot-NX741J-20H392-proven-20261205.img`, SHA-256 `ec2afaeb…`, whose
+`/sbin/launchd` is `12370e5e…`. The recovery tool now gates that executable
+before writing and changes only the fixed `userdata` extents, not `boot_a`,
+efisp, or the GPT. See "Recovering from `calling setconf`" in
 [BOOT-ROUTES.md](docs/BOOT-ROUTES.md).
 
 **2026-11-23 checkpoint.** The integrated route uses the original IPSW root,

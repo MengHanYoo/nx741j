@@ -11,9 +11,10 @@ tested separately.
 > 2026-12-05: Route A was rebuilt from the original 20H392 IPSW and passed the
 > static/QEMU gates. The new candidate is not yet device-tested; see
 > [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md).
-> Also on 2026-12-05, the 16 GiB `ufsroot0` that Android had zeroed was
-> restored through its original extent table. All 39 extents matched on
-> readback; see "Recovering from `calling setconf`" below.
+> Also on 2026-12-05, a November postboot snapshot was rejected because its
+> `/sbin/launchd` was zero-filled. The recovery now uses the original-IPSW
+> root `ec2afaeb…` and gates process 1 before writing; see "Recovering from
+> `calling setconf`" below.
 
 | Route | Entry | Current use | State |
 |---|---|---|---|
@@ -232,15 +233,19 @@ has been confirmed as Android using `userdata` between iOS boots and zeroing
 the pinned HFSX. Rebuilding the image or flashing `boot_a` again does not fix
 mounting.
 
-The 2026-12-05 recovery used:
+The 2026-12-05 recovery uses:
 
-- root image: `out/proven-route/postboot-hfs-staged.img`, 17,179,869,184 bytes;
+- root image:
+  `iosroot-artifacts/iosroot-NX741J-20H392-proven-20261205.img`,
+  17,179,869,184 bytes;
 - image SHA-256:
-  `dc0a1d9fb4c7eefe1c8a36d7e1a2684a86d7d8f402340a08e98f2a88436e51b1`;
+  `ec2afaeb60e545c657417a138bb0ecfba06d6466ce3639b56d9a5432ad35ecf4`;
 - 39 extents inside `userdata` LBA 4,875,048..248,838,138;
-- 39/39 extents matched their per-extent SHA-256 readback and the HFSX
-  signature was `HX`;
-- report: `out/proven-route/root-extent-write-20261205-120146/report.json`.
+- `/sbin/launchd` SHA-256 must be
+  `12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c`;
+- the older `postboot-hfs-staged.img` (`dc0a1d9f…`) is self-consistent as a
+  whole but its `/sbin/launchd` is zero-filled. It makes process 1 fail with
+  `ENOEXEC` and must not be used.
 
 With the phone in 9008 and the Firehose session already loaded, run the
 single-block preflight:
@@ -248,7 +253,7 @@ single-block preflight:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\scripts\host\write-iosroot-extents-9008.ps1 `
-  -Image E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\postboot-hfs-staged.img `
+  -Image E:\default-workspace\z80u-collect\iosroot-artifacts\iosroot-NX741J-20H392-proven-20261205.img `
   -ExtentsJson E:\default-workspace\z80u-collect\_tmp\nx741j-iosroot-extents-20261122.json `
   -PreflightOnly -SkipSahara -SkipConfigure
 ```
@@ -258,15 +263,16 @@ After the preflight matches, perform the full recovery:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\scripts\host\write-iosroot-extents-9008.ps1 `
-  -Image E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\postboot-hfs-staged.img `
+  -Image E:\default-workspace\z80u-collect\iosroot-artifacts\iosroot-NX741J-20H392-proven-20261205.img `
   -ExtentsJson E:\default-workspace\z80u-collect\_tmp\nx741j-iosroot-extents-20261122.json `
   -SkipSahara -SkipConfigure
 ```
 
 The tool writes only blocks covered by the fixed extents. It does not modify
-the GPT, `boot_a`, `efisp`, or any block outside those extents. After reset,
-look for `BSD root: ufsroot0` and `hfs: mounted iOSRoot` before diagnosing
-GPU or lockscreen issues.
+the GPT, `boot_a`, `efisp`, or any block outside those extents. Before writing,
+`scripts/verify-proven-root.sh` checks `/sbin/launchd`. After reset, look for
+`BSD root: ufsroot0`, `hfs: mounted iOSRoot`, and the absence of a process-1
+`ENOEXEC`.
 
 ### Runtime evidence
 

@@ -114,6 +114,9 @@ if [[ $needs_patch == 1 ]]; then
 fi
 check_known_hfs_state
 
+echo "== verify process-1 executable"
+bash "$REPO/scripts/verify-proven-root.sh" "$ROOT_STAGE"
+
 echo "== resolve staged firmware extents"
 FW_RANGES=$OUT/iosfw-ranges.json
 FW_EXTENTS=$OUT/iosfw-extents.json

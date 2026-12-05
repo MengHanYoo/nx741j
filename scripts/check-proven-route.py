@@ -224,6 +224,8 @@ def main():
         module_entries.append(entries)
 
     root_digest = file_sha256(args.root)
+    if root_digest == "dc0a1d9fb4c7eefe1c8a36d7e1a2684a86d7d8f402340a08e98f2a88436e51b1":
+        fail("known-corrupt postboot root: sbin/launchd is zero-filled")
     report = {
         "schema": 1,
         "boot": str(args.boot),
