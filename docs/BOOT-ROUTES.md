@@ -246,6 +246,11 @@ The 2026-12-05 recovery uses:
 - the older `postboot-hfs-staged.img` (`dc0a1d9f…`) is self-consistent as a
   whole but its `/sbin/launchd` is zero-filled. It makes process 1 fail with
   `ENOEXEC` and must not be used.
+- On 2026-12-05 the correct root was written through all 39 extents with a
+  per-extent readback match, HFSX `HX`, and reset; report:
+  `out/proven-route/root-extent-write-20261205-121828/report.json`.
+  The phone cleared the old process-1 panic and shows the Apple logo. USB
+  remains unenumerated because step 7 is frozen.
 
 With the phone in 9008 and the Firehose session already loaded, run the
 single-block preflight:

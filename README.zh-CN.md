@@ -55,7 +55,9 @@ scripts/switch-route.sh route-b
 `/sbin/launchd` 已全零，进程 1 因 `ENOEXEC` panic。正确根卷为从原始 IPSW
 重建的 `iosroot-NX741J-20H392-proven-20261205.img`，SHA-256
 `ec2afaeb…`，其 `/sbin/launchd` 为 `12370e5e…`。恢复工具现在写盘前强制
-校验该文件，并且只改固定 `userdata` extent，不改 `boot_a`、efisp 或 GPT。
+校验该文件。该根卷已写入 39/39 段并逐段回读一致，真机越过进程 1 panic
+并显示 Apple logo；USB 按第 7 步冻结仍不枚举。本次只改固定 `userdata`
+extent，不改 `boot_a`、efisp 或 GPT。
 详细命令见
 [BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md) 的
 “`calling setconf` 恢复”。

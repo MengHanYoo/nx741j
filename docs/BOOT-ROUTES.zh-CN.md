@@ -236,6 +236,9 @@ bsd_init:vfs_mountroot->bsd_init:calling setconf
   `12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c`；
 - 旧的 `postboot-hfs-staged.img`（`dc0a1d9f…`）虽然整卷自洽，但
   `/sbin/launchd` 已被清零，进程 1 执行时返回 `ENOEXEC`，禁止使用。
+- 2026-12-05 已用正确根卷写回 39/39 段并逐段匹配，HFSX `HX`，随后复位；
+  报告：`out/proven-route/root-extent-write-20261205-121828/report.json`。
+  真机已越过旧的进程 1 panic，显示 Apple logo；当前无 USB 第 7 步枚举。
 
 设备处于 9008，且当前 Firehose 会话已加载时，只读预检：
 

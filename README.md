@@ -63,8 +63,11 @@ snapshot had a zero-filled `/sbin/launchd`; process 1 then panicked with
 `ENOEXEC`. The correct root is the original-IPSW rebuild
 `iosroot-NX741J-20H392-proven-20261205.img`, SHA-256 `ec2afaeb…`, whose
 `/sbin/launchd` is `12370e5e…`. The recovery tool now gates that executable
-before writing and changes only the fixed `userdata` extents, not `boot_a`,
-efisp, or the GPT. See "Recovering from `calling setconf`" in
+before writing. The correct root was written through 39/39 extents with every
+readback matching; the phone cleared the process-1 panic and shows the Apple
+logo. USB remains unavailable because step 7 is frozen. Only the fixed
+`userdata` extents changed, not `boot_a`, efisp, or the GPT. See "Recovering
+from `calling setconf`" in
 [BOOT-ROUTES.md](docs/BOOT-ROUTES.md).
 
 **2026-11-23 checkpoint.** The integrated route uses the original IPSW root,
