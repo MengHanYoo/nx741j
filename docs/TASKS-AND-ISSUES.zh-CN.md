@@ -9,6 +9,8 @@
 [HANDOFF-2026-12-03.md](HANDOFF-2026-12-03.md)。
 2026-12-05 的 WSL2、原始 IPSW 重建和 QEMU 证据见
 [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md)。
+内置应用与 Home Screen 修复见
+[APP-MIGRATION-2026-12-05.zh-CN.md](APP-MIGRATION-2026-12-05.zh-CN.md)。
 
 状态定义：
 
@@ -29,7 +31,8 @@
 - 之前只显示 Apple logo 的原因已经定位：缺少 `NativeAdrenoMetal` 插件、
   缺少 `iosfw.img`，并且启动参数未带 GPU 选项。旧锁屏版本插件和 GPU 固件
   extent 已通过一次逐区校验的 9008 写入补齐。
-- GPU 修复后的“可见锁屏截图”仍缺失。这是成功路线目前唯一的运行可观测项。
+- 用户已确认真机进入 iOS，成功路线不再受 GPU 可见性阻断。当前运行验收转到
+  NX-021 的内置应用迁移。
 - `efisp -> rawdump -> Mu UEFI -> DarwinBoot` 是另一条诊断路线，当前仍阻塞在 Mu，
   不是已安装的 iOS 路线。
 - 第 7 步冻结；持久 Data 与性能工作也冻结，等能看见 iOS 系统后再做。
@@ -45,7 +48,7 @@
 | 5. 内核与硬件描述 | 100% | 真机已证明 Loader -> SWEETXNU -> XNU -> HFSX |
 | 6. 驱动适配 | 约 90% | 存储/显示/HID/CPU 已集成；可见 GPU 结果与最终温控/性能策略仍待完成 |
 | 7. USB/Wi-Fi/音频/基带/相机/背屏 | 冻结 | 不纳入当前百分比 |
-| 8. 记录、启动与恢复 | 约 95% | 源码、哈希、报告与清理记录已整合；可见锁屏截图仍缺失 |
+| 8. 记录、启动与恢复 | 约 95% | 源码、哈希、报告与清理记录已整合；截图仅作为可选证据 |
 
 按未冻结阶段估算，当前工程覆盖度约为 **92%**。该数字只表示工程覆盖度，
 不表示所有硬件功能都已可用。
@@ -64,7 +67,7 @@
 | NX-008 | 真机首次挂载 HFSX | 完成 | 挂载计数增加；文件数 `184164 -> 185376` | 无 |
 | NX-009 | launchd 与核心用户态 | 完成 | SpringBoard、backboardd、lsd、DataMigration 日志 | 无 |
 | NX-010 | 恢复 GPU 用户态组件 | 完成 | 插件 SHA-256 `04ddea9f0415db9a2fae067521482aa14a938931c1a576cfcb797f7e48a56edf` | 无 |
-| NX-011 | GPU 修复后的可见锁屏 | 待办 | 第二次写入验证 41 个区；新 boot SHA-256 `1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398` | 启动固定镜像并截图 |
+| NX-011 | GPU 修复后的可见锁屏 | 完成 | 用户已确认真机进入 iOS；GPU 不再阻断可见系统。应用完整性问题转入 NX-021 | 仅可选补存截图 |
 | NX-012 | 独立 efisp/Mu 路线 | 阻塞（回归；用户暂停，不投入） | `SmemStubDxe: no handles to connect`、`msbootpolicy.efi`、`Image not found` | 先修 Mu 句柄/协议问题，禁止与 `boot_a` 混测 |
 | NX-013 | 真实 ADT 的 QEMU smoke | 阻塞/暂缓 | QEMU 不模拟 `GICR@0x17080000`；预期 `find_gicr_pe_base` panic | 用户已要求暂不修 |
 | NX-014 | USB/Wi-Fi/音频/基带/相机/背屏 | 冻结 | 用户决定 | 看见 iOS 系统后再恢复 |
@@ -72,8 +75,9 @@
 | NX-016 | 温控、持续 GPU、相机和电池策略 | 待办/暂缓 | 硬件专用实现尚未闭环 | 需要真机运行数据 |
 | NX-017 | 清理失败启动、payload、QEMU 与刷写残留 | 完成 | `docs/CLEANUP-2026-12-01.md` | 无 |
 | NX-018 | 两条路线的 board/config/XNU series 整合 | 完成 | `configs/routes/route-a/`、`configs/routes/route-b/`、`scripts/switch-route.sh` | 构建后切回路线 A 再提交无关代码 |
-| NX-019 | 恢复 WSL2，并从原始 IPSW 重建 Route A | 完成 | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`；boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` | 新候选尚未上机；真机验收仍归 NX-011 |
-| NX-020 | 修复 `vfs_mountroot -> calling setconf` 无限等待 | 完成 | 已证明 mountroot 被清零；11 月后启动快照 `/sbin/launchd` 全零导致新 panic `ENOEXEC`；正确候选 `ec2afaeb…` 的 39/39 段写机回读一致，真机越过进程 1 panic，报告 `out/proven-route/root-extent-write-20261205-121828/report.json` | 无；下一验收项仍为 NX-011 可见锁屏 |
+| NX-019 | 恢复 WSL2，并从原始 IPSW 重建 Route A | 完成 | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`；boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` | 后续真机运行已证明 |
+| NX-020 | 修复 `vfs_mountroot -> calling setconf` 无限等待 | 完成 | 已证明 mountroot 被清零；11 月后启动快照 `/sbin/launchd` 全零导致新 panic `ENOEXEC`；正确候选 `ec2afaeb…` 的 39/39 段写机回读一致，真机越过进程 1 panic，报告 `out/proven-route/root-extent-write-20261205-121828/report.json` | 无 |
+| NX-021 | 恢复 32 个 staged 内置应用 | 已写入，待外观验收 | 根卷有两个 Application 容器目录缺失，`RoleUserMigration.plist` 又使迁移被标记为完成；IconState 只有 6 个应用。候选 `5c824af192420c87d1c1c2b88a61c98e18fccd0061a1188c79ec652fd9160cde` 已写 39/39 段并全部回读一致，设备已复位。详见 `docs/APP-MIGRATION-2026-12-05.zh-CN.md` | 确认新增图标出现并可启动；若未出现则只读回读迁移日志 |
 
 ## 已知问题与约束
 
@@ -139,9 +143,9 @@ Hyper-V 已接管虚拟化时，WMI 中的 `VMMonitorModeExtensions` 和
 
 | 问题 | 当前结论 |
 |---|---|
-| 手机现在是否正在运行 iOS？ | 未知。最后一次确认的设备操作是恢复 Android，不能根据旧日志推断当前状态。 |
+| 手机现在是否正在运行 iOS？ | 用户已确认出现可见 iOS；随后写入应用迁移修复并复位。后续运行状态应以新的设备回读为准。 |
 | 已证明 launchd/SpringBoard 运行吗？ | 已证明，证据来自实际 HFSX 日志。 |
-| 这能证明锁屏已显示吗？ | 不能。它证明用户态执行；GPU 修复后的可见画面仍需截图。 |
+| 这能证明锁屏已显示吗？ | 用户已确认真机进入 iOS；日志证明用户态执行，截图仅作为可选留档。 |
 | `iosroot-GOLDEN.img` 是构建输入吗？ | 不是。主线从原始 IPSW 根卷构建。 |
 | `boot_a` 与 efisp 路线能混用吗？ | 不能。两条入口的故障域和恢复方式不同。 |
 | QEMU 的 GICR panic 是产品回归吗？ | 不是。QEMU `virt` 没有真实 ADT 中的物理 GICR 地址。 |
@@ -178,3 +182,5 @@ Hyper-V 已接管虚拟化时，WMI 中的 `VMMonitorModeExtensions` 和
 - [QEMU-MODEL.md](QEMU-MODEL.md) — QEMU 能验证和不能验证的边界。
 - [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md) —
   本轮 WSL2 环境、原始 IPSW 重建、修复项和 QEMU 证据。
+- [APP-MIGRATION-2026-12-05.zh-CN.md](APP-MIGRATION-2026-12-05.zh-CN.md) —
+  内置应用缺失的根因、修复、39 段写机报告与验收边界。

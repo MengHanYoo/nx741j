@@ -10,6 +10,8 @@ The local workspace, uncommitted work, and DeepSeek Harness resume procedure
 are recorded in [HANDOFF-2026-12-03.md](HANDOFF-2026-12-03.md).
 The 2026-12-05 WSL2, original-IPSW rebuild, and QEMU evidence are recorded in
 [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md).
+The follow-up staged-app and Home Screen repair is recorded in
+[APP-MIGRATION-2026-12-05.md](APP-MIGRATION-2026-12-05.md).
 
 Status terms:
 
@@ -32,8 +34,9 @@ Status terms:
   `NativeAdrenoMetal` plugin, missing `iosfw.img`, and omitted GPU arguments.
   The exact prior plugin and firmware mapping were restored in a verified
   9008 write.
-- A visible post-GPU lock-screen capture is still missing. This is the only
-  runtime observability item for the proven route.
+- The user subsequently confirmed that the device entered iOS. The proven
+  route is therefore visibly established; the remaining app-completeness issue
+  is tracked as NX-021.
 - The `efisp -> rawdump -> Mu UEFI -> DarwinBoot` route is a separate diagnostic
   path. It remains blocked in Mu and is not the installed iOS route.
 - Step 7 is frozen. Persistent Data and performance work remain frozen until
@@ -50,7 +53,7 @@ Status terms:
 | 5. Kernel and hardware description | 100% | Loader -> SWEETXNU -> XNU -> HFSX proven on device |
 | 6. Drivers | about 90% | Storage/display/HID/CPU integrated; visible GPU result and final thermal/performance policy open |
 | 7. USB/Wi-Fi/audio/baseband/camera/back display | frozen | Excluded from the current percentage |
-| 8. Records, startup, recovery | about 95% | Source, hashes, reports and cleanup consolidated; visible lock-screen capture open |
+| 8. Records, startup, recovery | about 95% | Source, hashes, reports and cleanup consolidated; visible iOS confirmed, capture optional |
 
 Approximate coverage for the active stages is **92%**, excluding the explicitly
 frozen stage 7. This percentage is engineering coverage, not a claim that all
@@ -70,7 +73,7 @@ hardware works.
 | NX-008 | First real-device HFSX mount | DONE | HFSX mount count advanced; files `184164 -> 185376` | None |
 | NX-009 | launchd and core userspace | DONE | SpringBoard, backboardd, lsd and DataMigration logs | None |
 | NX-010 | Restore GPU userspace components | DONE | Plugin SHA-256 `04ddea9f0415db9a2fae067521482aa14a938931c1a576cfcb797f7e48a56edf` | None |
-| NX-011 | Capture visible post-GPU lock screen | OPEN | Second write verified 41 ranges and new boot SHA-256 `1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398` | Boot the pinned image and capture the panel |
+| NX-011 | Capture visible post-GPU lock screen | DONE | The user subsequently confirmed that the device entered iOS. The visible system state is no longer blocked by GPU; `docs/APP-MIGRATION-2026-12-05.md` records the app-completeness follow-up | Optional screenshot retention only |
 | NX-012 | Independent efisp/Mu route | BLOCKED (regression; paused by owner) | `SmemStubDxe: no handles to connect`; `msbootpolicy.efi`; `Image not found` | Requires a Mu handle/protocol fix; do not mix with `boot_a` |
 | NX-013 | Real-ADT QEMU smoke | BLOCKED / deferred | QEMU does not model `GICR@0x17080000`; expected `find_gicr_pe_base` panic | Owner deferred this repair |
 | NX-014 | USB/Wi-Fi/audio/baseband/camera/back display | FROZEN | Owner decision | Resume only after a visible iOS system |
@@ -78,8 +81,9 @@ hardware works.
 | NX-016 | Thermal, sustained GPU, camera and battery policy | OPEN / deferred | Hardware-specific implementation incomplete | Requires real-device runtime evidence |
 | NX-017 | Remove failed boot, payload, QEMU and flash-work artifacts | DONE | Cleanup report `docs/CLEANUP-2026-12-01.md` | None |
 | NX-018 | Tracked board/config/XNU-series profiles for both routes | DONE | `configs/routes/route-a/`, `configs/routes/route-b/`, `scripts/switch-route.sh` | Switch back to route A before unrelated commits |
-| NX-019 | Restore WSL2 and rebuild Route A from the original IPSW | DONE | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`; boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` | New candidate has not been device-tested; NX-011 remains open |
-| NX-020 | Fix the `vfs_mountroot -> calling setconf` hang | DONE | Mountroot was zeroed; the November postboot snapshot also had a zero-filled `/sbin/launchd`, causing process 1 `ENOEXEC`; the correct `ec2afaeb…` root was written through 39/39 extents, every readback matched, and the device cleared the process-1 panic; report `out/proven-route/root-extent-write-20261205-121828/report.json` | None; NX-011 visible lockscreen remains next |
+| NX-019 | Restore WSL2 and rebuild Route A from the original IPSW | DONE | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`; boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` | Device runtime was subsequently proven |
+| NX-020 | Fix the `vfs_mountroot -> calling setconf` hang | DONE | Mountroot was zeroed; the November postboot snapshot also had a zero-filled `/sbin/launchd`, causing process 1 `ENOEXEC`; the correct `ec2afaeb…` root was written through 39/39 extents, every readback matched, and the device cleared the process-1 panic; report `out/proven-route/root-extent-write-20261205-121828/report.json` | None |
+| NX-021 | Restore all staged built-in apps | WRITTEN / VISUAL CHECK OPEN | Root had 32 staged apps but no `Bundle/Application` or `Data/Application`; `RoleUserMigration.plist` suppressed migration and IconState held only six apps. Candidate SHA-256 `5c824af192420c87d1c1c2b88a61c98e18fccd0061a1188c79ec652fd9160cde` wrote 39/39 extents with readback match and reset. See `docs/APP-MIGRATION-2026-12-05.md` | Confirm the new icons appear and launch; inspect migration logs if not |
 
 ## Known issues and constraints
 
@@ -151,7 +155,7 @@ the environment gate are authoritative.
 
 | Question | Current answer |
 |---|---|
-| Is the phone currently running iOS? | Unknown. The last verified device operation restored Android. Do not infer current state from old logs. |
+| Is the phone currently running iOS? | The user confirmed a visible iOS boot. The staged-app repair was then written and the device was reset into iOS; use a new readback for any later runtime claim. |
 | Did launchd and SpringBoard run after the proven write? | Yes, proven from live HFSX logs. |
 | Does that prove a rendered lock screen? | No. It proves userspace execution; visible output after the GPU repair still needs capture. |
 | Is `iosroot-GOLDEN.img` a build input? | No. The route builds from the original-IPSW root. |
@@ -193,3 +197,5 @@ the environment gate are authoritative.
 - [QEMU-MODEL.md](QEMU-MODEL.md) - what the QEMU test does and does not model.
 - [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md) -
   WSL2 host state, original-IPSW rebuild, fixes, and QEMU evidence.
+- [APP-MIGRATION-2026-12-05.md](APP-MIGRATION-2026-12-05.md) - staged built-in
+  app migration, Home Screen repair, and the verified 39-extent write.
