@@ -10,6 +10,8 @@
 > 2026-12-05：Route A 已从原始 20H392 IPSW 重新构建并通过静态/QEMU 闸门；
 > 新候选尚未上机，详见
 > [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md)。
+> 同日已用原始 extent 表把被 Android 启动清零的 16 GiB `ufsroot0`
+> 逐段恢复到设备；39/39 段回读一致，详见下文“`calling setconf` 恢复”。
 
 | 路线 | 入口 | 当前用途 | 状态 |
 |---|---|---|---|
@@ -208,6 +210,51 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 `scripts/host/write-proven-route-9008.ps1` 是恢复/安装工具，不是日常开发
 启动器。只应在重新审计 live GPT、并明确要写设备时使用。日常路线始终是
 `fastboot boot`。
+
+### `calling setconf` 恢复
+
+如果内核停在：
+
+```text
+bsd_init:vfs_mountroot->bsd_init:calling setconf
+```
+
+先只读检查第一个固定 root extent。该故障已确认是 Android 在两次 iOS
+启动之间使用 `userdata`，清零了 pinned HFSX；此时重新构建或刷 `boot_a`
+不会修复挂载。
+
+2026-12-05 的实测：
+
+- 根镜像：`out/proven-route/postboot-hfs-staged.img`，17,179,869,184 字节；
+- 镜像 SHA-256：
+  `dc0a1d9fb4c7eefe1c8a36d7e1a2684a86d7d8f402340a08e98f2a88436e51b1`；
+- 39 个 extent，范围 `userdata` LBA 4,875,048..248,838,138；
+- 恢复后 39/39 段逐段 SHA-256 回读一致，HFSX 签名为 `HX`；
+- 报告：`out/proven-route/root-extent-write-20261205-120146/report.json`。
+
+设备处于 9008，且当前 Firehose 会话已加载时，只读预检：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\scripts\host\write-iosroot-extents-9008.ps1 `
+  -Image E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\postboot-hfs-staged.img `
+  -ExtentsJson E:\default-workspace\z80u-collect\_tmp\nx741j-iosroot-extents-20261122.json `
+  -PreflightOnly -SkipSahara -SkipConfigure
+```
+
+预检吻合后执行完整恢复：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\scripts\host\write-iosroot-extents-9008.ps1 `
+  -Image E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\postboot-hfs-staged.img `
+  -ExtentsJson E:\default-workspace\z80u-collect\_tmp\nx741j-iosroot-extents-20261122.json `
+  -SkipSahara -SkipConfigure
+```
+
+该工具只写固定 extent 覆盖的 `userdata` 块；不改 GPT、`boot_a`、`efisp`
+或 extent 外区域。复位后应先寻找 `BSD root: ufsroot0` 和
+`hfs: mounted iOSRoot`，再判断 GPU/锁屏。
 
 ### 运行证据
 

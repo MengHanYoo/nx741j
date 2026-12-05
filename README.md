@@ -58,9 +58,13 @@ the owner**, so do not work on Mu handle enumeration now. See
 SpringBoard. It does not by itself prove that a visible post-GPU lockscreen was
 captured.
 
-The last verified device operation restored Android and its stock efisp. The
-phone's current state must be observed directly; old iOS logs are not evidence
-that iOS is installed now.
+The last verified device operation restored the 16 GiB `ufsroot0` that Android
+had zeroed, using its original 39-extent table. The image SHA-256 was
+`dc0a1d9f…`, all 39 extents matched on readback, the HFSX signature was `HX`,
+and the phone was then reset. This changed only the fixed `userdata` extents,
+not `boot_a`, efisp, or the GPT. The current screen must still be observed
+directly; see "Recovering from `calling setconf`" in
+[BOOT-ROUTES.md](docs/BOOT-ROUTES.md).
 
 **2026-11-23 checkpoint.** The integrated route uses the original IPSW root,
 not `iosroot-GOLDEN.img`. A 13-block root repair, stock efisp and a 54,329,344

@@ -6,7 +6,7 @@
 param(
     [string]$Image = 'E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\device-write-20261123-002700\boot-a-proven.source.bin',
     [string]$ExpectedSha256 = '1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398',
-    [string]$ExpectedProduct = 'NX741J',
+    [string[]]$ExpectedProduct = @('NX741J', 'canoe'),
     [int]$TimeoutSec = 120
 )
 
@@ -47,14 +47,33 @@ if ($devices.Count -ne 1) { Fail ('no fastboot device after {0}s' -f $TimeoutSec
 Log ('fastboot device: ' + $devices[0])
 
 # Read-only identity query.
-$product = (& $Fastboot getvar product 2>&1) -join "`n"
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+    $product = (& $Fastboot getvar product 2>&1) -join "`n"
+} finally {
+    $ErrorActionPreference = $previousErrorAction
+}
 Log ('product query: ' + (($product -split "`n" | Where-Object { $_.Trim() }) -join ' | '))
-if ($product -notmatch [regex]::Escape($ExpectedProduct)) {
-    Fail ("unexpected fastboot product; expected {0}" -f $ExpectedProduct)
+$productMatches = $false
+foreach ($name in $ExpectedProduct) {
+    if ($product -match ('(?m)^\s*product:\s*' + [regex]::Escape($name) + '\s*$')) {
+        $productMatches = $true
+        break
+    }
+}
+if (-not $productMatches) {
+    Fail ("unexpected fastboot product; expected one of: {0}" -f ($ExpectedProduct -join ', '))
 }
 
 Log 'executing fastboot boot (RAM only; no partition write)'
-$output = (& $Fastboot boot $Image 2>&1) -join "`n"
+$previousErrorAction = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+try {
+    $output = (& $Fastboot boot $Image 2>&1) -join "`n"
+} finally {
+    $ErrorActionPreference = $previousErrorAction
+}
 if ($output -notmatch 'Booting.*OKAY|Booting.*FINISHED') {
     Fail ("fastboot boot did not report OKAY`n" + $output)
 }

@@ -51,8 +51,12 @@ scripts/switch-route.sh route-b
 指实际 HFSX 日志显示 launchd 与 SpringBoard 运行，不等于已经取得 GPU 修复
 后的可见锁屏截图。
 
-最后一次确认的设备操作是恢复 Android 与原厂 efisp。手机当前状态必须重新
-观测，不能用旧 iOS 日志推断它现在仍安装或运行 iOS。
+最后一次确认的设备操作是用原始 39-extent 表恢复被 Android 清零的 16 GiB
+`ufsroot0`：镜像 SHA-256 为 `dc0a1d9f…`，39/39 段回读一致，HFSX 签名为
+`HX`，随后设备已复位。该操作只改固定 `userdata` extent，不改
+`boot_a`、efisp 或 GPT。手机当前画面仍须直接观测；详细命令见
+[BOOT-ROUTES.zh-CN.md](docs/BOOT-ROUTES.zh-CN.md) 的
+“`calling setconf` 恢复”。
 
 **2026-11-23 检查点**：根卷来自原始 IPSW，不使用 `iosroot-GOLDEN.img`。
 本次在一次 9008 会话中写入 13 个根差异块、原厂 efisp 和 54,329,344 字节

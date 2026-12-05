@@ -11,6 +11,9 @@ tested separately.
 > 2026-12-05: Route A was rebuilt from the original 20H392 IPSW and passed the
 > static/QEMU gates. The new candidate is not yet device-tested; see
 > [WSL2-REBUILD-QEMU-2026-12-05.md](WSL2-REBUILD-QEMU-2026-12-05.md).
+> Also on 2026-12-05, the 16 GiB `ufsroot0` that Android had zeroed was
+> restored through its original extent table. All 39 extents matched on
+> readback; see "Recovering from `calling setconf`" below.
 
 | Route | Entry | Current use | State |
 |---|---|---|---|
@@ -215,6 +218,55 @@ The route was also installed through 9008 in a fully verified session:
 normal development launcher. It must only be used with a fresh live-GPT audit
 and explicit intent to write the device. The normal route remains
 `fastboot boot`.
+
+### Recovering from `calling setconf`
+
+If the kernel stops at:
+
+```text
+bsd_init:vfs_mountroot->bsd_init:calling setconf
+```
+
+first perform a read-only check of the first pinned root extent. This failure
+has been confirmed as Android using `userdata` between iOS boots and zeroing
+the pinned HFSX. Rebuilding the image or flashing `boot_a` again does not fix
+mounting.
+
+The 2026-12-05 recovery used:
+
+- root image: `out/proven-route/postboot-hfs-staged.img`, 17,179,869,184 bytes;
+- image SHA-256:
+  `dc0a1d9fb4c7eefe1c8a36d7e1a2684a86d7d8f402340a08e98f2a88436e51b1`;
+- 39 extents inside `userdata` LBA 4,875,048..248,838,138;
+- 39/39 extents matched their per-extent SHA-256 readback and the HFSX
+  signature was `HX`;
+- report: `out/proven-route/root-extent-write-20261205-120146/report.json`.
+
+With the phone in 9008 and the Firehose session already loaded, run the
+single-block preflight:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\scripts\host\write-iosroot-extents-9008.ps1 `
+  -Image E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\postboot-hfs-staged.img `
+  -ExtentsJson E:\default-workspace\z80u-collect\_tmp\nx741j-iosroot-extents-20261122.json `
+  -PreflightOnly -SkipSahara -SkipConfigure
+```
+
+After the preflight matches, perform the full recovery:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\scripts\host\write-iosroot-extents-9008.ps1 `
+  -Image E:\default-workspace\z80u-collect\repos\UniXNU-nx741j\out\proven-route\postboot-hfs-staged.img `
+  -ExtentsJson E:\default-workspace\z80u-collect\_tmp\nx741j-iosroot-extents-20261122.json `
+  -SkipSahara -SkipConfigure
+```
+
+The tool writes only blocks covered by the fixed extents. It does not modify
+the GPT, `boot_a`, `efisp`, or any block outside those extents. After reset,
+look for `BSD root: ufsroot0` and `hfs: mounted iOSRoot` before diagnosing
+GPU or lockscreen issues.
 
 ### Runtime evidence
 
