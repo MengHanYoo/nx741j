@@ -33,7 +33,7 @@ QEMU_MEM_SIZE = 0x4d000000
 # Panic log buffer, carved from the TOP of the dram range and exposed to XNU as
 # /pram + /chosen/embedded-panic-log-size. Without it, pe_init.c's
 # check_for_panic_log() leaves gPanicBase == 0, debug_log_init() bails out twice
-# and the kernel hangs right after "kdp_core zlib memory" — reproduced on QEMU
+# and the kernel hangs right after "kdp_core zlib memory" 鈥?reproduced on QEMU
 # and independently on ios-fajita.
 PANIC_LOG_SIZE = 0x100000
 # --highmem (phone only): the whole upper DDR bank. The live FDT memory node is
@@ -52,6 +52,13 @@ QEMU_FB, QEMU_FB_SIZE = 0x9c000000, 0x1700000
 QEMU_FB_W, QEMU_FB_H, QEMU_FB_STRIDE = 1080, 2400, 1080 * 4
 NX741J_ECID = 0x4E583734314A01  # 'NX741J' + 1, synthetic
 UFS, UFS_SIZE = 0x01d84000, 0x3000
+# Apps SMMU (downstream DT: apps_smmu@15000000). Described only: no driver attaches it,
+# so every DMA path here still runs on the bypass/identity mapping. The compatible string
+# is deliberately one this kernel does not match, and status is "disabled".
+APPS_SMMU, APPS_SMMU_SIZE = 0x15000000, 0x100000
+# Main-panel touch controller (Synaptics TCM) on QUP4 SE0; reset on TLMM GPIO 66.
+SPI_TCM, SPI_SIZE = 0x1a80000, 0x1000
+TOUCH_RESET_GPIO = 66
 TIMEBASE = 19200000
 VTIMER_INTID = 27                        # standard PPI 11 on SM8850
 # MPIDRs of the eight Oryon cores (cpu@0..500 cluster 0, cpu@10000/10100 cluster 1)
@@ -89,8 +96,18 @@ cstr = lambda s: s.encode() + b'\0'
 
 
 def node(name, props=(), children=()):
+    """props: (key, value) pairs, or (key, value, flags) triples.
+
+    flags bit 0 is ADT's placeholder marker (serialized as bit 31 of the size
+    word); /chosen/memory-map uses placeholders that iBoot fills in later.
+    """
     n = adt.Node()
-    n.props = [('name', 0, cstr(name))] + [(k, 0, v) for k, v in props]
+    n.props = [('name', 0, cstr(name))]
+    for p in props:
+        if len(p) == 3:
+            n.props.append((p[0], p[2], p[1]))
+        else:
+            n.props.append((p[0], 0, p[1]))
     n.children = list(children)
     return n
 
@@ -154,8 +171,20 @@ def empty_nvram_proxy():
             ('nvram-current-bank', u32(0)), ('nvram-proxy-data', bytes(image))]
 
 
-def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
-    """qemu=True: QEMU virt twin (GIC, CNTFRQ, RAM, framebuffer). qemu_gic=True: only GIC/CNTFRQ."""
+def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0,
+          no_ufs=False,
+          smmu=False,
+          smp=False, ecid=None, amp=False, darwinboot=False):
+    """qemu=True: QEMU virt twin (GIC, CNTFRQ, RAM, framebuffer). qemu_gic=True: only GIC/CNTFRQ.
+
+    smp=True marks every described core "running" and emits /psci so the image
+    can be tested as a multi-core boot; the proven single-core behaviour stays
+    the default until that has device evidence.
+    ecid overrides the synthetic unique-chip-id with the phone's real ECID.
+    amp=True emits E/P cluster types with per-cluster ids (needs the AMP patch).
+    darwinboot=True emits the three /chosen/memory-map placeholders that the
+    DarwinBoot handoff requires; the shim route must leave them out.
+    """
     phys_base, mem_size = (QEMU_PHYS_BASE, QEMU_MEM_SIZE) if qemu else (PHYS_BASE, MEM_SIZE)
     fb, fb_size, fb_w, fb_h, fb_stride = ((QEMU_FB, QEMU_FB_SIZE, QEMU_FB_W, QEMU_FB_H, QEMU_FB_STRIDE)
                                           if qemu else (FB, FB_SIZE, FB_W, FB_H, FB_STRIDE))
@@ -177,6 +206,9 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
         ('dram-base', u64(phys_base)),
         ('dram-size', u64(mem_size)),
         ('random-seed', seed),
+        # Official /chosen requirement: which environment the kernel is starting
+        # in (main / recoveryos / ramdisk). Route A always starts the main OS.
+        ('osenvironment', cstr('main')),
         ('debug-enabled', u32(1)),
         ('embedded-panic-log-size', u32(PANIC_LOG_SIZE)),
         ('firmware-version', cstr('nx741j-shim')),
@@ -196,9 +228,10 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
         # XNU derives IOPlatformUUID (gethostuuid) from these on arm; without
         # them CFPreferences cannot use kCFPreferencesCurrentHost (no ByHost
         # files), so e.g. DataMigration never records LastSystemVersion and
-        # migrates on every boot. Synthetic ECID (not the phone's); chip-id
-        # of the A11 that the iPhone X userland expects.
-        ('unique-chip-id', struct.pack('<Q', NX741J_ECID)),
+        # migrates on every boot. Synthetic by default (--unique-chip-id / NX741J_ECID
+        # supplies the phone's real ECID); chip-id is the A11 the iPhone X
+        # userland expects.
+        ('unique-chip-id', struct.pack('<Q', NX741J_ECID if ecid is None else ecid)),
         ('chip-id', u32(0x8015)),
         # Security status as on a dev-fused, undemoted board (tuple 0,0,1,1):
         # MobileGestalt reads these from /chosen, and mobileactivationd's
@@ -222,39 +255,65 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
         ('amfi-only-platform-code', u32(0)),
         ('protected-data-access', u32(1)),
         ('amfi-allows-trust-cache-load', u32(0)),
-    ] + empty_nvram_proxy() + [
-    ] + list(root_props), [node('memory-map', [ph()]),
+    ] + empty_nvram_proxy() + list(root_props))
+
+    # /chosen/memory-map: the three iBoot placeholders are required by the
+    # DarwinBoot handoff (a map without them makes it return
+    # EFI_COMPROMISED_DATA), but this XNU faults before console init when it
+    # parses a flagged 16-byte property (QEMU, 2026-12-05). They are therefore
+    # emitted only for --darwinboot builds; the shim route fills TrustCache with
+    # addtrustcache.py and RAMDisk with mkpayload.py --ramdisk instead.
+    mmap_props = [ph()]
+    if darwinboot:
+        mmap_props += [('RAMDisk', bytes(16), 1),
+                       ('PackedRAMDisk', bytes(16), 1),
+                       ('TrustCache', bytes(16), 1)]
+    chosen.children = [node('memory-map', mmap_props),
         # Local boot policy (kern_csr.c): SIP relaxed like `csrutil disable`
         # (lp-sip0: untrusted kexts, unrestricted FS, task_for_pid, kernel
         # debugger, dtrace, nvram), lp-sip1: unauthenticated (unsealed) root.
         # The iOS shared cache is in no trust cache, so dyld can only map it
         # with CSR_ALLOW_UNRESTRICTED_FS (vm_unix.c shared region checks).
-        node('asmb', [ph(), ('lp-sip0', u64(0x6f)), ('lp-sip1', u32(1))]),
+        node('asmb', [ph(), ('lp-sip0', u64(0x6f)), ('lp-sip1', u32(1)),
+                     # AppleImage4::start() reads this property from /chosen/asmb
+                     # (IORegistryEntry::fromPath("/chosen/asmb") +
+                     # getProperty("crypto-hash-method")); without it the lookup returns
+                     # status 2 and the kext panics "failed to get crypto algorithm: 2".
+                     # The kext then matches the value against "sha1" and "sha2-384".
+                     ('crypto-hash-method', cstr('sha2-384'))]),
         # The original AppleImage4 panics "failed to get manifest properties" without this
         # node (iBoot publishes the boot manifest's properties here), as in UniXNU's sheng
         # ADT. iOS 16's AppleImage4 also reads BNCH, the 48-byte (SHA-384) boot nonce hash
         # iBoot computes, and panics "failed to read boot nonce hash" without it. No Apple
         # manifest is verified on this board; the hash is zero.
-        node('manifest-properties', [ph(), ('BNCH', bytes(48))])])
+        node('manifest-properties', [ph(), ('BNCH', bytes(48))])]
 
-    # Eight Oryon cores in DT order with their real MPIDRs, described as one homogeneous
-    # cluster like ios-sweet (no AMP code paths). cpus=N selects a prefix.
-    # QEMU keeps a single CPU (MPIDR 0).
+    # Eight Oryon cores in DT order with their real MPIDRs. XNU reads
+    # "cluster-type" as an int and only recognises the characters 'E' and 'P'
+    # (osfmk/arm64/machine_routines.c); anything else stays CLUSTER_TYPE_SMP.
+    # SM8850 is 6+2, but a non-SMP type faults this kernel before console init
+    # on the shim route (QEMU, 2026-12-05), so E/P and per-cluster ids stay
+    # behind --amp until the AMP patch is in the series and device-validated.
+    # cpus=N selects a prefix; QEMU keeps a single CPU (MPIDR 0).
     cpu_nodes = []
     for core in range(1 if qemu or qemu_gic else len(MPIDRS)):
         cpu_nodes.append(node(f'cpu{core}', [
             ph(),
+            ('unixnu,adt-name', cstr(f'cpu{core}')),
             ('device_type', cstr('cpu')),
             ('compatible', cstr('qcom,sm8850-cpu') + cstr('ARM,v8')),
             ('reg', u32(MPIDRS[core])),  # actual MPIDR, NOT logical ID
             ('cpu-id', u32(core)),   # descriptive: XNU assigns IDs by DT order
-            ('cluster-id', u32(0)),  # descriptive; see ml_parse_cpu_topology
-            ('cluster-type', u32(0)),  # homogeneous CLUSTER_TYPE_SMP, not AMP
+            ('cluster-id', u32((0 if core < 6 else 1) if amp else 0)),
+            ('cluster-type', u32((ord('E') if core < 6 else ord('P')) if amp else 0)),
             ('die-cluster-id', u32(0)),
             ('cluster-core-id', u32(core)),
             ('l2-cache-id', u32(core)),  # distinct per-core L2 nodes in live FDT
             ('l3-cache-id', u32(0)),     # shared L3
-            ('state', cstr('running' if core == 0 else 'stopped')),
+            # Official device-tree check: every core the image claims must be
+            # listed as enabled. Multi-core stays opt-in (--smp) until the
+            # proven single-core boot has been re-validated on the phone.
+            ('state', cstr('running' if smp or core == 0 else 'stopped')),
             ('timebase-frequency', u32(timebase)),
             ('clock-frequency', u32(4000000000 if core >= 6 else 3500000000)),
             ('bus-frequency', u32(100000000)),
@@ -269,6 +328,7 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
     # in "interrupt-parent" and give "interrupts" as <INTID, Linux trigger flags> (#interrupt-cells 2).
     gic_phandle = next(phandle)
     gic = node('gic', [
+        ('unixnu,adt-name', cstr('gic')),
         ('AAPL,phandle', u32(gic_phandle)),
         ('compatible', cstr('arm,gic-v3')),
         ('interrupt-controller', b''),
@@ -276,8 +336,18 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
         ('virtual-timer-intid', u32(QEMU_VTIMER_INTID if qemu or qemu_gic else VTIMER_INTID)),
         ('reg', u64(gicd - SOC_BASE, GICD_SIZE, gicr - SOC_BASE, GICR_SIZE)),
     ])
+    # PSCI for the official multi-core requirement. XNU on this fork starts
+    # secondary cores itself, so the node is declarative today; it becomes
+    # load-bearing once the --smp description is validated on the phone.
+    psci = node('psci', [
+        ph(),
+        ('unixnu,adt-name', cstr('psci')),
+        ('compatible', cstr('arm,psci-1.0')),
+        ('method', cstr('smc')),
+    ])
     arm_io = node('arm-io', [
         ph(),
+        ('unixnu,adt-name', cstr('arm-io')),
         ('device_type', cstr('sweet-io')),
         ('compatible', cstr('sweet-io') + cstr('arm-io')),
         ('#address-cells', u32(2)),
@@ -287,13 +357,14 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
         # No hardware: watchdogd checks IODeviceTree:/arm-io/wdt for no-pmu and
         # otherwise crashes trying to set the PMU boot stage (customer builds
         # ignore the -wdt_no_pmu boot-arg).
-        node('wdt', [ph(), ('no-pmu', u32(1))]),
+        node('wdt', [('unixnu,adt-name', cstr('wdt')), ph(), ('no-pmu', u32(1))]),
         # Main display: IOMobileFramebuffer.framework counts /arm-io children
         # with this device_type and reads the canvas size from the node
         # (the presented iPhone X size, see SweetFramebuffer.cpp);
         # the kernel's AppleCLCD matches the compatible string.
         node('disp0', [
             ph(),
+            ('unixnu,adt-name', cstr('display')),
             ('device_type', cstr('display-subsystem')),
             ('compatible', cstr('sweet,display')),
             ('canvas-width', u32(1125)),
@@ -303,13 +374,41 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
         # (qcom,kgsl-3d0@3d00000) gives kgsl_3d0_irq as <GIC_SPI 300 IRQ_TYPE_LEVEL_HIGH> = INTID 332.
         node('gpu', [
             ph(),
+            ('unixnu,adt-name', cstr('gpu')),
             ('compatible', cstr('qcom,adreno-840') + cstr('qcom,adreno-gpu-gen8-2-1')),
             ('interrupt-parent', u32(gic_phandle)),
             ('interrupts', u32(32 + 300) + u32(4)),
+        ]),
+        # Main-panel touch (Synaptics TCM), declared ahead of the driver so the
+        # hardware facts live with the ADT: QUP4 SE0 SPI 0x1a80000, irq GPIO
+        # 158, reset GPIO 66, 1200x2608 raw coordinates (device/DT_FINDINGS.md
+        # of the SM8850 sibling port). Inert until a matching driver exists.
+        node('touch', [
+            ph(),
+            ('unixnu,adt-name', cstr('touch-tcm')),
+            ('compatible', cstr('sweet,touch') + cstr('synaptics,tcm-spi')),
+            ('reg', u64(SPI_TCM, SPI_SIZE)),
+            ('gpio-irq', u32(158)),
+            ('reset-gpios', u32(TOUCH_RESET_GPIO)),
+            ('max-x', u32(1200)),
+            ('max-y', u32(2608)),
+        ]),
+        # Backlight control is part of the display patch (nx741j_dsi_brightness,
+        # native-backlight-dsi=1); the node documents the panel DCS facts from
+        # the same sibling port: DCS 0x51, two bytes, 7..0x3fff.
+        node('backlight', [
+            ph(),
+            ('unixnu,adt-name', cstr('backlight')),
+            ('compatible', cstr('sweet,backlight')),
+            ('dcs-command', u32(0x51)),
+            ('min-level', u32(7)),
+            ('max-level', u32(0x3fff)),
+            ('default-level', u32(0x394)),
         ])])
 
     fbcon = node('sweet-fbcon', [
         ph(),
+        ('unixnu,adt-name', cstr('framebuffer')),
         ('reg', u64(fb, fb_size)),
         ('width', u32(fb_w)),
         ('height', u32(fb_h)),
@@ -319,35 +418,52 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
     # bsd/dev/sweet_ufs.c: the UFS host ABL leaves running (absolute physical reg).
     ufs = node('sweet-ufs', [
         ph(),
+        ('unixnu,adt-name', cstr('ufshc')),
         ('compatible', cstr('qcom,ufshc')),
         ('reg', u64(UFS, UFS_SIZE)),
+    ])
+
+    # The apps SMMU, described but not claimed (see docs/DMA-OWNERSHIP-2026-12-06.md).
+    # It is emitted only with --smmu so the default image is byte-identical to the
+    # proven one; status=disabled and a non-matching compatible keep ArmSmmu4K away.
+    smmu_node = node('smmu', [
+        ph(),
+        ('unixnu,adt-name', cstr('smmu')),
+        ('compatible', cstr('qcom,apps-smmu-desc')),
+        ('status', cstr('disabled')),
+        ('reg', u64(APPS_SMMU, APPS_SMMU_SIZE)),
+        ('#iommu-cells', u32(1)),
+        ('iommu-desc', cstr('apps-smmu; all current DMA paths are bypass/identity')),
     ])
 
     # pmap_compute_max_asids requires the node even when no overrides are set.
     # An absent pmap-max-asids property selects XNU's own MAX_ASIDS default.
     # No effaceable storage: keybagd then reads /private/var/keybags/systembag.kb
     # as a plain plist instead of decrypting it with the effaceable key.
-    defaults = node('defaults', [ph(), ('no-effaceable-storage', u32(1))])
+    defaults = node('defaults', [ph(), ('unixnu,adt-name', cstr('defaults')),
+                                 ('no-effaceable-storage', u32(1))])
     # /options: where iBoot publishes NVRAM variables; empty here, as in the iPhone X device
     # tree template. The original AppleImage4 reads NVRAM through it and panics
     # "unexpected nvram read return: 19" (ENODEV) when the node is missing.
-    options = node('options', [ph()])
+    options = node('options', [ph(), ('unixnu,adt-name', cstr('options'))])
 
     # MobileGestalt HomeButtonType = IODeviceTree:/buttons home-button-type
     # (D22AP: 2, no Home button; absent = 0 = Home-button device).
     buttons = node('buttons', [
         ph(),
+        ('unixnu,adt-name', cstr('buttons')),
         ('button-names', cstr('volup') + cstr('voldown') + cstr('hold')),
         ('home-button-type', u32(2)),
         ('opposed-power-vol-buttons', u32(1)),
     ])
 
     product_props = d22ap_product()
-    product = [node('product', [ph()] + product_props)] if product_props else []
+    product = [node('product', [ph(), ('unixnu,adt-name', cstr('product'))] + product_props)] if product_props else []
 
     # Panic log region. /pram reg = <phys size>; it sits just above the
     # dram-size we expose, so XNU maps it but never allocates into it.
-    pram = node('pram', [ph(), ('reg', u64(panic_base) + u64(PANIC_LOG_SIZE))])
+    pram = node('pram', [ph(), ('unixnu,adt-name', cstr('pram')),
+                         ('reg', u64(panic_base) + u64(PANIC_LOG_SIZE))])
 
     # Identity of the iPhone X whose userland runs here: compatible[0] is
     # hw.model/hw.target (D22AP), model is hw.machine/hw.product
@@ -361,7 +477,7 @@ def build(seed=None, qemu=False, qemu_gic=False, root_props=(), gpu_pool=0):
         ('manufacturer', cstr('Apple Inc.')),
         ('#address-cells', u32(2)),
         ('#size-cells', u32(2)),
-    ], [chosen, options, defaults, cpus, arm_io, fbcon, buttons, pram] + product + ([] if qemu else [ufs]))
+    ], [chosen, options, defaults, cpus, psci, arm_io, fbcon, buttons, pram] + product + ([] if (qemu or no_ufs) else [ufs]) + ([smmu_node] if smmu else []))
 
 
 if __name__ == '__main__':
@@ -386,7 +502,31 @@ if __name__ == '__main__':
     pool = int(opt('--gpu-pool'), 0) << 20 if opt('--gpu-pool') else 0
     if pool:
         print(f'gpu pool: {pool >> 20} MiB', file=sys.stderr)
-    root = build(qemu='--qemu' in sys.argv, qemu_gic='--qemu-gic' in sys.argv, root_props=props, gpu_pool=pool)
+    smp = '--smp' in sys.argv
+    ecid_arg = opt('--unique-chip-id') or os.environ.get('NX741J_ECID')
+    ecid = int(ecid_arg, 0) if ecid_arg else None
+    if smp:
+        print('smp: all 8 cores described as running (needs device evidence)', file=sys.stderr)
+    if ecid is None:
+        print('unique-chip-id: synthetic (pass --unique-chip-id or NX741J_ECID for the real ECID)',
+              file=sys.stderr)
+    else:
+        print(f'unique-chip-id: 0x{ecid:x}', file=sys.stderr)
+    no_ufs = '--no-ufs' in sys.argv
+    if no_ufs:
+        print('no-ufs: /sweet-ufs node omitted (isolation test)', file=sys.stderr)
+    smmu = '--smmu' in sys.argv
+    if smmu:
+        print('smmu: description-only node (status=disabled)', file=sys.stderr)
+    amp = '--amp' in sys.argv
+    darwinboot = '--darwinboot' in sys.argv
+    if amp:
+        print('amp: E/P cluster types with per-cluster ids (needs the AMP patch)', file=sys.stderr)
+    if darwinboot:
+        print('darwinboot: memory-map placeholders emitted for the DarwinBoot handoff', file=sys.stderr)
+    root = build(qemu='--qemu' in sys.argv, qemu_gic='--qemu-gic' in sys.argv,
+                 root_props=props, gpu_pool=pool, smp=smp, ecid=ecid,
+                 amp=amp, darwinboot=darwinboot, smmu=smmu, no_ufs=no_ufs)
     blob = adt.serialize(root)
     open(sys.argv[1], 'wb').write(blob)
     if '--dump' in sys.argv:

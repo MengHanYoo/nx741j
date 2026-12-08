@@ -38,9 +38,10 @@ def qmp(sock_path, *cmds, pmemsave=None):
         r = call('human-monitor-command', **{'command-line': c})
         out.append(r.get('return', repr(r.get('error'))))
     if pmemsave:
-        r = call('pmemsave', val=pmemsave[0], size=pmemsave[1], filename=pmemsave[2])
-        if 'error' in r:
-            print(f'qmp pmemsave: {r["error"]}', file=sys.stderr)
+        for request in (pmemsave if isinstance(pmemsave, list) else [pmemsave]):
+            r = call('pmemsave', val=request[0], size=request[1], filename=request[2])
+            if 'error' in r:
+                print(f'qmp pmemsave: {r["error"]}', file=sys.stderr)
     s.close()
     return out
 
@@ -67,22 +68,51 @@ def payload_data(payload, va, size):
     raise ValueError(f'VA {va:#x} not in payload')
 
 
-def decode_screen(raw, font):
-    """pe_serial.c's fbcon: 2x scaled 8x16 glyphs, white on black."""
+def macho_data(path, va, size):
+    """Read VA..VA+size from a Mach-O file through its LC_SEGMENT_64 table."""
+    blob = open(path, 'rb').read()
+    if struct.unpack_from('<I', blob, 0)[0] != 0xFEEDFACF:
+        raise ValueError('not a 64-bit Mach-O')
+    ncmds = struct.unpack_from('<I', blob, 16)[0]
+    off = 32
+    for _ in range(ncmds):
+        cmd, cmdsize = struct.unpack_from('<II', blob, off)
+        if cmd == 0x19:  # LC_SEGMENT_64
+            vmaddr, vmsize, fileoff, filesize = struct.unpack_from('<4Q', blob, off + 24)
+            if vmaddr <= va and va + size <= vmaddr + min(vmsize, filesize):
+                start = fileoff + va - vmaddr
+                return blob[start:start + size]
+        off += cmdsize
+    raise ValueError(f'VA {va:#x} not in any kernel segment')
+
+
+def decode_screen(raw, font, scale=2):
+    """fbcon text: 'scale'-times magnified 8x16 glyphs, white on black."""
     glyphs = {font[c * 16:(c + 1) * 16]: chr(c) for c in range(32, 127)}
+    cell_h, cell_w = 16 * scale, 8 * scale
     rows = []
-    for row in range(FB_H // 32):
+    for row in range(FB_H // cell_h):
         chars = []
-        for col in range(FB_W // 16):
+        for col in range(FB_W // cell_w):
             glyph = bytearray(16)
             for y in range(16):
-                o = (row * 32 + y * 2) * FB_STRIDE + col * 16 * 4
+                o = (row * cell_h + y * scale) * FB_STRIDE + col * cell_w * 4
                 for x in range(8):
-                    if raw[o + x * 8:o + x * 8 + 4] == b'\xff' * 4:
+                    if raw[o + x * scale * 4:o + x * scale * 4 + 3] == b'\xff' * 3:
                         glyph[y] |= 1 << x
             chars.append(glyphs.get(bytes(glyph), '?'))
         rows.append(''.join(chars).rstrip())
     return '\n'.join(rows).rstrip() + '\n'
+
+
+def decode_best(raw, font):
+    """Try the phone console's 2x cells first, then 1x (some fbcon builds)."""
+    best = ''
+    for scale in (2, 1):
+        text = decode_screen(raw, font, scale)
+        if len(text.strip()) > len(best.strip()):
+            best = text
+    return best
 
 
 def main():
@@ -94,6 +124,9 @@ def main():
     ap.add_argument('--kernel')
     ap.add_argument('--cpu', default='cortex-a76')
     ap.add_argument('--hmp', action='append', default=[])
+    # --mem-dump ADDR:SIZE:PATH dumps guest RAM through QMP (no HMP expression
+    # parsing) so the NXLOG1 console ring can be recovered from a panic run.
+    ap.add_argument('--mem-dump', action='append', default=[])
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
     out = os.path.abspath(a.outdir)
@@ -102,13 +135,24 @@ def main():
     if a.kernel:
         syms = subprocess.check_output(['llvm-nm', '--defined-only', a.kernel], text=True)
         fonts = [int(l.split()[0], 16) for l in syms.splitlines() if l.split()[-1:] == ['_iso_font']]
-        font = payload_data(payload, fonts[0], 256 * 16) if len(fonts) == 1 else None
+        if len(fonts) == 1:
+            try:
+                font = payload_data(payload, fonts[0], 256 * 16)
+            except ValueError:
+                # The payload only maps the kernel segments it copies; the font can
+                # still be read straight out of the linked kernel file.
+                try:
+                    font = macho_data(a.kernel, fonts[0], 256 * 16)
+                except ValueError as exc:
+                    print(f'font VA {fonts[0]:#x}: {exc}; '
+                          'skipping the framebuffer text decode', file=sys.stderr)
 
     mon = f'{out}/mon.sock'
     if os.path.exists(mon):
         os.unlink(mon)
     ram_gib = -(-(RAM_TOP - 0x40000000) // (1 << 30))
-    cmd = ['qemu-system-aarch64', '-M', 'virt,gic-version=3', '-cpu', a.cpu, '-smp', '1',
+    machine = 'virt,gic-version=3,secure=on' if os.environ.get('QEMU_SECURE') == '1' else 'virt,gic-version=3'
+    cmd = ['qemu-system-aarch64', '-M', machine, '-cpu', a.cpu, '-smp', os.environ.get('QEMU_SMP', '1'),
            '-m', f'{ram_gib}G', '-nographic', '-serial', f'file:{out}/serial.txt',
            '-qmp', f'unix:{mon},server,nowait', '-d', 'int,guest_errors,unimp', '-D', f'{out}/qemu.log',
            '-no-reboot', '-kernel', a.image]
@@ -119,15 +163,17 @@ def main():
     if p.poll() is not None:
         print(f'qemu exited: {p.returncode} (PSCI reset = loader fatal or kernel reboot)')
         return 1
-    _, regs, *extra = qmp(mon, 'stop', 'info registers', *a.hmp,
-                          pmemsave=(FB_BASE, FB_STRIDE * FB_H, f'{out}/fb.raw'))
+    dumps = [tuple(int(part, 0) if i < 2 else part for i, part in enumerate(spec.split(':', 2)))
+             for spec in a.mem_dump]
+    requests = [(FB_BASE, FB_STRIDE * FB_H, f'{out}/fb.raw')] + dumps
+    _, regs, *extra = qmp(mon, 'stop', 'info registers', *a.hmp, pmemsave=requests)
     open(f'{out}/regs.txt', 'w').write(regs + ''.join(f'\n(qemu) {c}\n{r}' for c, r in zip(a.hmp, extra)))
     p.kill()
     p.wait()
     raw = open(f'{out}/fb.raw', 'rb').read()
     write_png(f'{out}/fb.png', raw)
     if font:
-        open(f'{out}/fb.txt', 'w').write(decode_screen(raw, font))
+        open(f'{out}/fb.txt', 'w').write(decode_best(raw, font))
     os.unlink(f'{out}/fb.raw')
     return 0
 

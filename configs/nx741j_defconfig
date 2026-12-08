@@ -1,21 +1,13 @@
 # Device-only overrides. Shared ARM64/OS values come from the config fragments
 # (arch:configs/common.config, os:configs/ios.config); the SoC fragment is comment-only.
-# The data-a-live path owns UFS through bsd/dev/sweet_ufs.c. Disable the
-# ShengUfs/NativeUfs personality so it cannot claim the controller first.
-# CONFIG_XNU_NATIVE_UFS is not set
+CONFIG_XNU_NATIVE_UFS=y
+# 2026-12-07：BCM2837 分支默认把 trust cache 初始化编掉，导致 trust_cache_rt_lock 零值、
+# 首次 query_trust_cache() 触发 "Taking non-sleepable RW lock with preemption enabled"。
+CONFIG_XNU_TRUST_CACHE_RUNTIME=y
 # CONFIG_XNU_NATIVE_ADRENO is not set
-
-# The native UFS root path is gated by an owner-backed ApplePMGR nub.  The
-# device package supplies the guarded ABI instrument; it is only force-loaded
-# when this switch is enabled and the boot argument is present.
-CONFIG_XNU_SHENG_PMGR=y
 
 # 2026-11-07：本快照的 kernel.py 依赖 startup.o.json / vfs_conf.o.json 编译记录来构建
 # mockfs fixture，但 build-xnu-4k-baseline.sh 与 makedefs 都没有 -MJ 注入，记录永远缺失，
 # 导致 vfs_conf.o 以 -DMOCKFS=1 编译后链接时缺 mockfs_vfsops/mountroot/vnodeop_opv_desc。
 # mockfs 只服务离线可执行根 fixture（layer 6 用户态），内核 bring-up 不需要，先关掉。
 CONFIG_XNU_SOURCE_MOCKFS=n
-# SoftwareAES/NativeAES 暂时关闭：预链接里 IOCryptoAcceleratorFamily 的
-# IOAESAccelerator 构造器在 kernel.macho 中是全零（空构造器），NativeAES::alloc
-# 调它会触发 "Undefined kernel instruction instr=0"。等预链接闭包修好再打开。
-CONFIG_XNU_NATIVE_AES=n

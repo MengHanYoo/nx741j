@@ -109,7 +109,6 @@ def main():
         "unentitled_ios_sim_launch=1",
         "ignition_level=1",
         "launchd_unsecure_cache=1",
-        "wdt=-1",
         "sweetfb_fill=1",
         "pandora_scanout=0",
         "pandora_touch_gpio117=0",
@@ -120,6 +119,10 @@ def main():
     missing = required_args - words
     if missing:
         fail(f"missing boot args: {sorted(missing)}")
+    # The watchdog is explicit either way: wdt=<n>, with -1 meaning disabled.
+    # Requiring the token (not a fixed value) keeps a triage boot auditable.
+    if not any(word.startswith("wdt=") for word in words):
+        fail("missing boot arg: wdt=<n>")
     for forbidden in ("rd=md0", "native-ufs-noverify=1", "nxroot-lba="):
         if any(word.startswith(forbidden) for word in words):
             fail(f"stale boot arg {forbidden}")
@@ -127,6 +130,28 @@ def main():
     root, end = adt.parse(adt_blob)
     if end != len(adt_blob):
         fail("ADT trailing bytes")
+    # CPU topology: cpus=<n> only caps the bring-up; the ADT "state" decides
+    # which cores XNU actually starts. Keep the two consistent.
+    cpus_node = next((c for c in root.children if c.name == "cpus"), None)
+    if cpus_node is None:
+        fail("ADT has no /cpus")
+    cpu_nodes = list(cpus_node.children)
+    cpus_arg = next((int(w.split("=", 1)[1]) for w in words if w.startswith("cpus=")), None)
+    if cpus_arg is not None and cpus_arg > len(cpu_nodes):
+        fail(f"cpus={cpus_arg} but the ADT describes {len(cpu_nodes)} CPUs")
+    cpus_running = sum(
+        1 for n in cpu_nodes if (n.prop("state") or b"").rstrip(b"\0") == b"running"
+    )
+    if cpus_running == 0:
+        fail("no CPU is marked running in the ADT")
+    cluster_kinds = set()
+    for n in cpu_nodes:
+        value = n.prop("cluster-type")
+        cluster_kinds.add(struct.unpack("<I", value)[0] if value else 0)
+    if not cluster_kinds <= {0, ord("E"), ord("P")}:
+        fail(f"invalid cluster-type values {sorted(cluster_kinds)}")
+    if 0 in cluster_kinds and len(cluster_kinds) > 1:
+        fail("cluster-type mixes SMP (0) with E/P")
     chosen = next(c for c in root.children if c.name == "chosen")
     root_table = chosen.prop("fuxi-root-extents")
     root_blocks = chosen.prop("fuxi-root-blocks")
@@ -237,6 +262,9 @@ def main():
         "cmdline": cmdline,
         "adt_bytes": len(adt_blob),
         "adt_sha256": sha256(adt_blob),
+        "cpus_total": len(cpu_nodes),
+        "cpus_running": cpus_running,
+        "cluster_types": sorted(chr(k) if k else "SMP" for k in cluster_kinds),
         "root_extents": len(triples),
         "root_blocks": struct.unpack("<Q", root_blocks)[0],
         "trustcache_modules": modules,

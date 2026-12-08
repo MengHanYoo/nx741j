@@ -1,0 +1,1942 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-05T21:57:17+08:00",
+  "repository": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j",
+  "branch": "main",
+  "github_branch": "unixnu-nx741j",
+  "canonical_task_ledger": "docs/TASKS-AND-ISSUES.zh-CN.md",
+  "handoff_zh": "docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.zh-CN.md",
+  "handoff_en": "docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.md",
+  "counts": {
+    "tasks": 23,
+    "docs": 99,
+    "scripts": 96
+  },
+  "tasks": [
+    {
+      "id": "NX-001",
+      "item": "Restore Android after iOS experiments",
+      "status": "DONE",
+      "evidence": "`out/proven-route/device-write-20261123-004523/write-report.json`; boot SHA-256 `3d988255d51fdaf7d6ae46fc3a36373d37e88bf52e8b437557d12b0148a90cf7`",
+      "remaining": "None"
+    },
+    {
+      "id": "NX-002",
+      "item": "Restore stock efisp",
+      "status": "DONE",
+      "evidence": "SHA-256 `4df183594a63af28c681e48b1d9fdb0305ee055ea8fde92118a1e0af7a5f6f17`",
+      "remaining": "None"
+    },
+    {
+      "id": "NX-003",
+      "item": "Build original-IPSW HFSX root and fixed extents",
+      "status": "DONE",
+      "evidence": "39 extents, 4,194,304 blocks, DMA below 36 bits",
+      "remaining": "None"
+    },
+    {
+      "id": "NX-004",
+      "item": "Integrate proven loader source into this repository",
+      "status": "DONE",
+      "evidence": "`proven-loader/`, `scripts/build-proven-route.sh`",
+      "remaining": "Keep it buildable after cleanup"
+    },
+    {
+      "id": "NX-005",
+      "item": "RAM-only `fastboot boot` path",
+      "status": "DONE",
+      "evidence": "`scripts/host/fastboot-boot-proven.ps1`; no flash/erase command",
+      "remaining": "Device must enumerate as fastboot"
+    },
+    {
+      "id": "NX-006",
+      "item": "Static boot/root/extent gate",
+      "status": "DONE",
+      "evidence": "`out/proven-route/boot-check-gpu.json`",
+      "remaining": "Re-run after changing boot arguments or extents"
+    },
+    {
+      "id": "NX-007",
+      "item": "Loader/XNU QEMU entry gate",
+      "status": "DONE with model limit",
+      "evidence": "`out/proven-route/rebuild-20261205/qemu-loader/`; QEMU reaches XNU and expected GICR failure",
+      "remaining": "Real-ADT GICR is unavailable in QEMU `virt`"
+    },
+    {
+      "id": "NX-008",
+      "item": "First real-device HFSX mount",
+      "status": "DONE",
+      "evidence": "HFSX mount count advanced; files `184164 -> 185376`",
+      "remaining": "None"
+    },
+    {
+      "id": "NX-009",
+      "item": "launchd and core userspace",
+      "status": "DONE",
+      "evidence": "SpringBoard, backboardd, lsd and DataMigration logs",
+      "remaining": "None"
+    },
+    {
+      "id": "NX-010",
+      "item": "Restore GPU userspace components",
+      "status": "DONE",
+      "evidence": "Plugin SHA-256 `04ddea9f0415db9a2fae067521482aa14a938931c1a576cfcb797f7e48a56edf`",
+      "remaining": "None"
+    },
+    {
+      "id": "NX-011",
+      "item": "Capture visible post-GPU lock screen",
+      "status": "DONE",
+      "evidence": "The user subsequently confirmed that the device entered iOS. The visible system state is no longer blocked by GPU; `docs/APP-MIGRATION-2026-12-05.md` records the app-completeness follow-up",
+      "remaining": "Optional screenshot retention only"
+    },
+    {
+      "id": "NX-012",
+      "item": "Independent efisp/Mu route",
+      "status": "BLOCKED (regression; paused by owner)",
+      "evidence": "`SmemStubDxe: no handles to connect`; `msbootpolicy.efi`; `Image not found`",
+      "remaining": "Requires a Mu handle/protocol fix; do not mix with `boot_a`"
+    },
+    {
+      "id": "NX-013",
+      "item": "Real-ADT QEMU smoke",
+      "status": "BLOCKED / deferred",
+      "evidence": "QEMU does not model `GICR@0x17080000`; expected `find_gicr_pe_base` panic",
+      "remaining": "Owner deferred this repair"
+    },
+    {
+      "id": "NX-014",
+      "item": "USB/Wi-Fi/audio/baseband/camera/back display",
+      "status": "FROZEN",
+      "evidence": "Owner decision",
+      "remaining": "Resume only after a visible iOS system"
+    },
+    {
+      "id": "NX-015",
+      "item": "Persistent Data and performance",
+      "status": "FROZEN",
+      "evidence": "Owner decision",
+      "remaining": "Resume after visible iOS"
+    },
+    {
+      "id": "NX-016",
+      "item": "Thermal, sustained GPU, camera and battery policy",
+      "status": "OPEN / deferred",
+      "evidence": "Hardware-specific implementation incomplete",
+      "remaining": "Requires real-device runtime evidence"
+    },
+    {
+      "id": "NX-017",
+      "item": "Remove failed boot, payload, QEMU and flash-work artifacts",
+      "status": "DONE",
+      "evidence": "Cleanup report `docs/CLEANUP-2026-12-01.md`",
+      "remaining": "None"
+    },
+    {
+      "id": "NX-018",
+      "item": "Tracked board/config/XNU-series profiles for both routes",
+      "status": "DONE",
+      "evidence": "`configs/routes/route-a/`, `configs/routes/route-b/`, `scripts/switch-route.sh`",
+      "remaining": "Switch back to route A before unrelated commits"
+    },
+    {
+      "id": "NX-019",
+      "item": "Restore WSL2 and rebuild Route A from the original IPSW",
+      "status": "DONE, DEVICE RUN PENDING",
+      "evidence": "`docs/WSL2-REBUILD-QEMU-2026-12-05.md`; rebuilt boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c`, which so far passed only the static and QEMU gates",
+      "remaining": "The 2026-12-05 rebuilt boot has not been booted on the device; the device-proven image is still the 2026-11-23 `1417864756da79f2…`. Close only after a RAM-only `fastboot boot` of the rebuilt image is recorded"
+    },
+    {
+      "id": "NX-020",
+      "item": "Fix the `vfs_mountroot -> calling setconf` hang",
+      "status": "DONE",
+      "evidence": "Mountroot was zeroed; the November postboot snapshot also had a zero-filled `/sbin/launchd`, causing process 1 `ENOEXEC`; the correct `ec2afaeb…` root was written through 39/39 extents, every readback matched, and the device cleared the process-1 panic; report `out/proven-route/root-extent-write-20261205-121828/report.json`",
+      "remaining": "None"
+    },
+    {
+      "id": "NX-021",
+      "item": "Restore all staged built-in apps",
+      "status": "DEVICE WRITTEN / FIRST-BOOT VERIFICATION PENDING",
+      "evidence": "Fourth candidate `iosroot-NX741J-20H392-migration-gated-20261205.img`, SHA-256 `b5f97652fc0a631ead5e586adf6da9a8dbdebd5eeabb080bfd81df90f1765d61`, was written through 39 fixed extents. Report `out/proven-route/root-extent-write-20261205-142422/report.json` records `status=verified`, 39 extents, HFSX signature `HX`, and reset requested. The fix preserves matching 20H392 build state so `MIIsBuildUpgrade=false` and the migration sentinel is consulted, while removing rebuildable LaunchServices/IconState state. This proves the write only, not that migration completed.",
+      "remaining": "Read back the 39 extents after a 20-35 minute first-boot allowance (do not declare failure before 40 minutes), then audit the consumed sentinel, at least 32 installed app containers, `mobile_installation.log`, the rebuilt LaunchServices csstore, `IconState.plist`, and launch behavior. Do not edit `boot_a`, efisp, or GPT."
+    },
+    {
+      "id": "NX-022",
+      "item": "Accelerate 9008 and Android ADB root-image transfer",
+      "status": "CODE COMPLETE / REAL-DEVICE BENCHMARK PENDING",
+      "evidence": "`scripts/host/write-iosroot-extents-9008.ps1` now supports strict `TargetSha` verification while retaining `UsbReadback` as the safe default. `scripts/write-iosroot-device.ps1` uses staged `adb push` plus 8-thread `pinfile rawimport`; `scripts/read-iosroot-device.ps1` supports stream/pull readback with mandatory whole-image SHA-256. Offline copy/hash and PowerShell parse gates pass. See `docs/DEVICE-TRANSFER-PERFORMANCE.md`.",
+      "remaining": "Run the 39-extent `TargetSha` test on a real 9008 connection before changing the default. Benchmark the Android path only after Android is restored; historical same-device rates were about 303 MB/s push and 1,440 MB/s 8-thread import, not a new measurement."
+    },
+    {
+      "id": "NX-023",
+      "item": "Create a self-contained DeepSeek Harness handoff archive",
+      "status": "DONE",
+      "evidence": "`docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.md`, `docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.zh-CN.md`, `docs/DEEPSEEK-HARNESS-2026-12-05.index.json`, and the generated document/script inventory",
+      "remaining": "Keep the snapshot aligned with this ledger; large images, IPSWs, and reports remain outside Git and are referenced by absolute path and SHA-256"
+    }
+  ],
+  "documents": [
+    {
+      "path": "docs/ANALYSIS-EFISP-VENDORBOOT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\ANALYSIS-EFISP-VENDORBOOT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "物证分析：efisp 引导槽、vendor_boot 载体与工具箱免解 BL",
+      "bytes": 54164,
+      "sha256": "609ca604a56e38e1e6f0da5478550adfb45fdb62a3cd3b4ae82d36772cd10024"
+    },
+    {
+      "path": "docs/APP-MIGRATION-2026-12-05.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\APP-MIGRATION-2026-12-05.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J built-in app migration fix (2026-12-05)",
+      "bytes": 8302,
+      "sha256": "b71cfc2604ce7d2180415067f8f9af13babd0ad471512f63e4456eb261114e54"
+    },
+    {
+      "path": "docs/APP-MIGRATION-2026-12-05.zh-CN.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\APP-MIGRATION-2026-12-05.zh-CN.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 内置应用缺失修复（2026-12-05）",
+      "bytes": 14629,
+      "sha256": "956c831f07f6fd19069156ee6a26d9bb30b2e93aa2799a04fc0cb9c69f694e17"
+    },
+    {
+      "path": "docs/ARCHIVE-2026-11-11.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\ARCHIVE-2026-11-11.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "归档：2026-11-05 → 2026-11-11 轮次与步骤",
+      "bytes": 7273,
+      "sha256": "b20cd708d4f5ad530cf5848ac1574e2b7c7646b4d31350a73487930bc4a4c13a"
+    },
+    {
+      "path": "docs/BOOT-CHAIN-AUDIT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\BOOT-CHAIN-AUDIT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "启动链（concepts/boot-chain）对照分析",
+      "bytes": 5051,
+      "sha256": "c8d715b57e34b3e6e3803e7b7f5eec87b93e0e2dcb8934bb992f16cfd0603172"
+    },
+    {
+      "path": "docs/BOOT-CHAIN.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\BOOT-CHAIN.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "启动链（本机实现 vs 官方 `concepts/boot-chain`）",
+      "bytes": 6584,
+      "sha256": "d7cc0a444fa8cb3804db5197402bbaf2d02dbe55d0d90f66f45aacbc515d3e66"
+    },
+    {
+      "path": "docs/BOOT-CONFIG-AUDIT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\BOOT-CONFIG-AUDIT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "启动配置（reference/boot-configuration）对照分析",
+      "bytes": 4201,
+      "sha256": "fe397270a346c92e695d61f0393e2b08cf5d4f341e64859ac76f0f453d4837c5"
+    },
+    {
+      "path": "docs/BOOT-CONFIGURATION.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\BOOT-CONFIGURATION.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "启动配置（nx741j）",
+      "bytes": 5174,
+      "sha256": "fc3ff70949431955662f9197db292fc8c359ecf1b67d44039a6d6f7e5e4f1d2d"
+    },
+    {
+      "path": "docs/BOOT-FIRST.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\BOOT-FIRST.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "先让 iOS 起来（最小路径）",
+      "bytes": 6415,
+      "sha256": "91a05b3f79b77f059c5cdbd8c0dc4e57c047f0f0f851ab13fc96dc6f0e8e41f9"
+    },
+    {
+      "path": "docs/BOOT-ROUTES.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\BOOT-ROUTES.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J boot routes",
+      "bytes": 14025,
+      "sha256": "4133b52bde20c28c3536daf6adf0b8de099d2242d3b19ee7e6a4a8bd29499da7"
+    },
+    {
+      "path": "docs/BOOT-ROUTES.zh-CN.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\BOOT-ROUTES.zh-CN.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 两条启动路线",
+      "bytes": 13267,
+      "sha256": "c08b9b8a7125187ecee4f52837d92fb361833c2a92d084357da4e07153d86ae7"
+    },
+    {
+      "path": "docs/BUILD-KERNEL-WSL.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\BUILD-KERNEL-WSL.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "本地 WSL 编译 XNU（以实机 DTB 为准）",
+      "bytes": 3087,
+      "sha256": "299f7582520f35f1cf83e5bf738092baa123ac2058b895e2c366e315640a08dd"
+    },
+    {
+      "path": "docs/CLEANUP-2026-12-01.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\CLEANUP-2026-12-01.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Failed artifact cleanup - 2026-12-01",
+      "bytes": 4209,
+      "sha256": "10fa603159824ec5a264fbd50fc0c953b4391742ad7943ef202ccb4ba3fce03e"
+    },
+    {
+      "path": "docs/COMPONENT-SELECTION.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\COMPONENT-SELECTION.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "组件选择（nx741j / SM8850）",
+      "bytes": 5269,
+      "sha256": "4f70aeff0b71c1504ae034e111c94329786b54ece7f484fbcd585793d1ee3935"
+    },
+    {
+      "path": "docs/CONFIG-MAP.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\CONFIG-MAP.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "配置/实现归属与操作步骤（编辑前先查这里）",
+      "bytes": 33051,
+      "sha256": "9bef051a39d41520419c08af78cdccab47374a4a9316429cf5aa24691af90c8a"
+    },
+    {
+      "path": "docs/DEEPSEEK-HARNESS-2026-12-05.index.json",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DEEPSEEK-HARNESS-2026-12-05.index.json",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "DEEPSEEK-HARNESS-2026-12-05.index.json",
+      "bytes": 14863,
+      "sha256": "28a62bf267f6163d62de399e2ff3a1e6a418c4a47e0678c7f27d656bbf28c90e"
+    },
+    {
+      "path": "docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DEEPSEEK-HARNESS-HANDOFF-2026-12-05.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "DeepSeek Harness handoff: NX741J (2026-12-05)",
+      "bytes": 14740,
+      "sha256": "81746cdfab229409d568c9cf7a0cacd77acdf6c61843a0f47e85fb9100a85cfd"
+    },
+    {
+      "path": "docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.zh-CN.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DEEPSEEK-HARNESS-HANDOFF-2026-12-05.zh-CN.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "DeepSeek Harness 续作交接：NX741J（2026-12-05）",
+      "bytes": 15778,
+      "sha256": "25dc80df620d8143a989a7f7d9bb6a47894feb1219e1f5ca97653e173460f4f6"
+    },
+    {
+      "path": "docs/DESIGN-ufs-smmu-iova0.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DESIGN-ufs-smmu-iova0.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Design — UFS DMA through apps_smmu (IOVA 0), per this board's ADT",
+      "bytes": 4271,
+      "sha256": "d52023733d4866959404237753e4045b3b955f1b612cd05b1a0d65d8d818ebbb"
+    },
+    {
+      "path": "docs/DEVICE-REPOSITORY-AUDIT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DEVICE-REPOSITORY-AUDIT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "设备仓库完成度审计（官方 device-repository 页）",
+      "bytes": 3181,
+      "sha256": "6a07cde8c8f99831a995807c2cddb883b3c96b6814bc27cf194fd2740d4c3ba7"
+    },
+    {
+      "path": "docs/DEVICE-TEST-2026-11-22.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DEVICE-TEST-2026-11-22.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "真机测试记录 — 2026-11-22",
+      "bytes": 6003,
+      "sha256": "e1a897fa2c14239ed57a04353d7c3de9e0d18f788a4985c1cd1468f97de9bdd2"
+    },
+    {
+      "path": "docs/DEVICE-TRANSFER-PERFORMANCE.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DEVICE-TRANSFER-PERFORMANCE.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Device transfer performance",
+      "bytes": 4432,
+      "sha256": "1dec188202e6841db1aae97d57df51d61e737f37fac9375585ccfe5a2cfff0b9"
+    },
+    {
+      "path": "docs/DEVICE-TRANSFER-PERFORMANCE.zh-CN.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DEVICE-TRANSFER-PERFORMANCE.zh-CN.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "真机传输性能",
+      "bytes": 4207,
+      "sha256": "f2c90c034bd20a8221c25e6bcad63b5bb3f0881bf9ee177d5a9e0279a6515a5b"
+    },
+    {
+      "path": "docs/DISPLAY-DT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DISPLAY-DT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "显示设备树：SDE / DSI / 面板（NX741J）",
+      "bytes": 7300,
+      "sha256": "0c3c7acb95f1b103d2f07542c2e432281bbec9cb678b259cbf5c742b616adb50"
+    },
+    {
+      "path": "docs/DRIVER-CHECKLIST.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DRIVER-CHECKLIST.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 驱动适配清单（按官方 drivers 页）",
+      "bytes": 8489,
+      "sha256": "60bc6dd83a797553f588497a103475bfe60fff6e9c12f73f3a56e1a565acf42d"
+    },
+    {
+      "path": "docs/DTB-PARAMETERS.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\DTB-PARAMETERS.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "实机 DTB 硬件参数（NX741J / SM8850）",
+      "bytes": 7072,
+      "sha256": "2f0f285053c0fd74ba06e558471d3311a4bd0092792207377496a4fce87f1fda"
+    },
+    {
+      "path": "docs/EFISP-ROUTE-ANALYSIS.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\EFISP-ROUTE-ANALYSIS.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "efisp 引导路线分析（本机实例）",
+      "bytes": 6966,
+      "sha256": "dcaa06d1d02e89555f7fb9aa95a675b71ecd563fc7fbaeb6d45a8a6da96e189b"
+    },
+    {
+      "path": "docs/FIRMWARE-DRIVERS.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\FIRMWARE-DRIVERS.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 驱动记录（所选组件与设备 package）",
+      "bytes": 4321,
+      "sha256": "c986caf3502dbf4891403d4b7507fb9c3cb795d11c0fcff7e0b7eda009e06056"
+    },
+    {
+      "path": "docs/GLOSSARY-LOCAL.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\GLOSSARY-LOCAL.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "本地术语补充表（GLOSSARY-LOCAL）",
+      "bytes": 3110,
+      "sha256": "a97c2995a9ca54cb240b8e5222982b8aad643c431b22e819ec7bec085aadf04d"
+    },
+    {
+      "path": "docs/HANDOFF-2026-11-06.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\HANDOFF-2026-11-06.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 工作交接记录（2026-11-06 23:55）",
+      "bytes": 12667,
+      "sha256": "eaf26f616e9a721b9f0890b9f1ba2dea161aa6a726507a8ffe2b547564772ba1"
+    },
+    {
+      "path": "docs/HANDOFF-2026-11-07.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\HANDOFF-2026-11-07.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 工作交接记录（2026-11-07 01:20）",
+      "bytes": 23611,
+      "sha256": "4eaa19c24ba836e46c61f7603d67eb7df97406f85daa4fd94f77fc4207ddd545"
+    },
+    {
+      "path": "docs/HANDOFF-2026-11-09.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\HANDOFF-2026-11-09.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "交接：2026-11-09 工作区状态",
+      "bytes": 4616,
+      "sha256": "d2e5b7d5df0a6b9bce20ad80588c57bba5701f99410198d569404817bcce348a"
+    },
+    {
+      "path": "docs/HANDOFF-2026-11-22.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\HANDOFF-2026-11-22.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "HANDOFF — 2026-11-22 (bilingual)",
+      "bytes": 5182,
+      "sha256": "824699f3ff9041e2c91fd69d4c67d9ed0768f0002043176b4e104fb51129acdd"
+    },
+    {
+      "path": "docs/HANDOFF-2026-12-03.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\HANDOFF-2026-12-03.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 当前工作交接 — 2026-12-03",
+      "bytes": 18039,
+      "sha256": "f8a5cd71886c94143a46bf4345c0f696c8237ae88e1576d5110ef2a6c9781293"
+    },
+    {
+      "path": "docs/HARDWARE-INVENTORY.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\HARDWARE-INVENTORY.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "硬件清单与缺失输入（目标设备实测）",
+      "bytes": 21273,
+      "sha256": "d9801dd139b02b791bb09ebd7cc5259b998297855216d954480dac6aa8a5240d"
+    },
+    {
+      "path": "docs/INTEGRATION-2026-11-22.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\INTEGRATION-2026-11-22.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 整合记录（2026-11-22）",
+      "bytes": 7118,
+      "sha256": "35ebf97de3991fbe1bf7928968f29b9fc7a14b7bc9dab507a7e0f6d33c42e42a"
+    },
+    {
+      "path": "docs/KEXTS-AUDIT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\KEXTS-AUDIT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "kext 包（drivers/kexts）对照分析",
+      "bytes": 3271,
+      "sha256": "d67dabd5cc9dc11f11ce9bf992d3e6a3ffd6e03e7783dd1288b3fe73394de283"
+    },
+    {
+      "path": "docs/LAYER4-FIXED.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\LAYER4-FIXED.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "层 4（菜单 → DarwinBoot）修复记录",
+      "bytes": 2467,
+      "sha256": "d182bfdf2f7e37dc17a9da54cf2c89ad51f17aedf5a72641886e7aed4061f5b5"
+    },
+    {
+      "path": "docs/LAYER4-PROBE.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\LAYER4-PROBE.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "层 4 探针（V67 → V86）",
+      "bytes": 5833,
+      "sha256": "0ca3f5b76d0abdd224036ed49cac7515a74aa48f4c077d4087c5edd5ca54c115"
+    },
+    {
+      "path": "docs/LOCAL-DEVELOPMENT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\LOCAL-DEVELOPMENT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "本地开发配置（nx741j）",
+      "bytes": 5641,
+      "sha256": "5ec23eb116434a111865546eb4eff63c15f9a24a8f13abcb24a381a65f9b8ef6"
+    },
+    {
+      "path": "docs/logs/2026-11-14-nxlog-4999.txt",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\logs\\2026-11-14-nxlog-4999.txt",
+      "kind": "doc",
+      "category": "logs",
+      "purpose": "2026-11-14-nxlog-4999",
+      "bytes": 5009,
+      "sha256": "1805b6f4b4cc1ae10f741cd07ff49984f3f005bd7b39adcae88c2d86058f0022"
+    },
+    {
+      "path": "docs/logs/2026-12-05-boot-check.json",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\logs\\2026-12-05-boot-check.json",
+      "kind": "doc",
+      "category": "logs",
+      "purpose": "2026-12-05-boot-check.json",
+      "bytes": 1294,
+      "sha256": "39a60fa885def58d090442a7d8db30faaeec0b3b993ecee6c426d21ac5bf1a90"
+    },
+    {
+      "path": "docs/logs/2026-12-05-qemu-fb.png",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\logs\\2026-12-05-qemu-fb.png",
+      "kind": "doc",
+      "category": "logs",
+      "purpose": "2026-12-05-qemu-fb.png",
+      "bytes": 34467,
+      "sha256": "7e4971314a35d5a6485b4ac7b6e906d2fc8baab4e07121636999c2455f57b620"
+    },
+    {
+      "path": "docs/logs/2026-12-05-qemu-fb.txt",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\logs\\2026-12-05-qemu-fb.txt",
+      "kind": "doc",
+      "category": "logs",
+      "purpose": "2026-12-05-qemu-fb",
+      "bytes": 903,
+      "sha256": "a0725e048431441d38cacb2a66de05ac57a2b44d62237e705f9471d3eacec92c"
+    },
+    {
+      "path": "docs/logs/2026-12-05-qemu-regs.txt",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\logs\\2026-12-05-qemu-regs.txt",
+      "kind": "doc",
+      "category": "logs",
+      "purpose": "2026-12-05-qemu-regs",
+      "bytes": 2012,
+      "sha256": "55d77dcfb9ea8fd9ec17b0fc25a218b8d9798d8ca3a2b767594899ee751a4828"
+    },
+    {
+      "path": "docs/logs/2026-12-05-qemu.log",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\logs\\2026-12-05-qemu.log",
+      "kind": "doc",
+      "category": "logs",
+      "purpose": "2026-12-05-qemu.log",
+      "bytes": 200,
+      "sha256": "d025db64ae3da83c9842cf9cf20ca7fbcfd1e205816d42f7dc19865469a9456c"
+    },
+    {
+      "path": "docs/logs/2026-12-05-root-delta.json",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\logs\\2026-12-05-root-delta.json",
+      "kind": "doc",
+      "category": "logs",
+      "purpose": "2026-12-05-root-delta.json",
+      "bytes": 3365,
+      "sha256": "60c5bb41763ed764d6db179d0611258eb90f7d9d52a816b6792e5f6a00aae8bf"
+    },
+    {
+      "path": "docs/OFFICIAL-ALIGNMENT-2026-11-22.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\OFFICIAL-ALIGNMENT-2026-11-22.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "官方路线对齐审计 — 2026-11-22",
+      "bytes": 5328,
+      "sha256": "7c68ce4b9ac187887d28ab0c9d758902ad226c4d1f427a23d861236f2a79508d"
+    },
+    {
+      "path": "docs/OPEN-ITEMS.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\OPEN-ITEMS.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "未完成项（2026-11-22，历史记录）",
+      "bytes": 6802,
+      "sha256": "37ff9042cf48f442a44325ae43637a484e4868eb27f525a848bf518ff578c9b8"
+    },
+    {
+      "path": "docs/PANDORA-UFS.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\PANDORA-UFS.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "参考 data-a-live（pandora，SM8850）的 UFS 驱动分析",
+      "bytes": 3918,
+      "sha256": "8941afa5e308a6d73bcea86599c8d80a356d1135897fb429526786b4b221e9a1"
+    },
+    {
+      "path": "docs/PAYLOAD-AUDIT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\PAYLOAD-AUDIT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "负载（concepts/payload）对照分析",
+      "bytes": 4172,
+      "sha256": "832a21f210226e8ee11849343a7d33a7cdf811d20e69ff960688cb6163c94944"
+    },
+    {
+      "path": "docs/PORTING-GUIDE-AUDIT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\PORTING-GUIDE-AUDIT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "移植章节全量抓取分析（porting/* 及其超链接）",
+      "bytes": 4903,
+      "sha256": "a7805437b2818b0ff368d8ab5616b8dbd13e8d726b0d63d330cdbd739fc52561"
+    },
+    {
+      "path": "docs/PORTING-RECORD.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\PORTING-RECORD.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 工作区整合与归档（对齐 UniXNU 技术参考）",
+      "bytes": 57427,
+      "sha256": "4241425a7a41bd4c31ee1ce2b7bbb2bed174c1a7514bdc6b9d635d46f4777fa7"
+    },
+    {
+      "path": "docs/POSTBOOT-LOG-2026-11-23.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\POSTBOOT-LOG-2026-11-23.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J first postboot HFSX log — 2026-11-23",
+      "bytes": 2714,
+      "sha256": "0398b5664993cc850847d65e14cdc0557e40bf99533e6c703e863a103eaaedd8"
+    },
+    {
+      "path": "docs/PROVEN-ROUTE-2026-11-23.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\PROVEN-ROUTE-2026-11-23.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J proven iOS route — 2026-11-23",
+      "bytes": 10091,
+      "sha256": "4a11359701d7d368843b44b2a073b61c6f81c223bc59d5b19cce60e9ffb4c54d"
+    },
+    {
+      "path": "docs/QEMU-MODEL.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\QEMU-MODEL.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "QEMU 设备模型（先在 QEMU 里跑，再上真机）",
+      "bytes": 6287,
+      "sha256": "b5f0cc1227a35fd034424082c29f015000f9008b09971748e422572376b2df0e"
+    },
+    {
+      "path": "docs/route-b/board-2026-11-22.toml",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\route-b\\board-2026-11-22.toml",
+      "kind": "doc",
+      "category": "route-b",
+      "purpose": "board-2026-11-22.toml",
+      "bytes": 16675,
+      "sha256": "fc44d672448e1575d17bb89ea3633362e3a4776ac1e096a2cf2921bcde0390e1"
+    },
+    {
+      "path": "docs/ROUTE-B-CONTINUE-2026-12-04.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\ROUTE-B-CONTINUE-2026-12-04.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "路线 B 续作（从 2026-11-22 的 published=2 继续）",
+      "bytes": 5516,
+      "sha256": "6e008c299c558b6cf32731e7e4b710009958b63f62709a60046f127f1b7ba7c7"
+    },
+    {
+      "path": "docs/ROUTES-CONSOLIDATED-2026-12-04.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\ROUTES-CONSOLIDATED-2026-12-04.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "两条启动路线整合（2026-12-04）",
+      "bytes": 6858,
+      "sha256": "0e583d40cddd5bae4444bf920c0ac69b5f9e4a0975f1b82e3dc4e02acd7d0208"
+    },
+    {
+      "path": "docs/SESSION-LOG.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\SESSION-LOG.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "会话轮数与步骤归档",
+      "bytes": 2226,
+      "sha256": "bccc7db752772f532e0e236e32a7b2c082794f46bee176555838d58b52c08313"
+    },
+    {
+      "path": "docs/SHARED-SUPPORT-SELECTION.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\SHARED-SUPPORT-SELECTION.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "共享支持选择与版本固定",
+      "bytes": 5700,
+      "sha256": "a1ef3daffff244267abecb394f0bbdf6352734bd248ece0844f9c4a50d4f39d9"
+    },
+    {
+      "path": "docs/SHARED-SUPPORT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\SHARED-SUPPORT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 2：共享支持选择记录",
+      "bytes": 5903,
+      "sha256": "80a08709c43569dea0f735b9b1b945f8797df95bc0f89e43888e966d67e8adce"
+    },
+    {
+      "path": "docs/SMMU-BRINGUP.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\SMMU-BRINGUP.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "ArmSmmu4K 接管 UFS stream 0x60：分步做法",
+      "bytes": 5142,
+      "sha256": "32b956d4bb430710c765543ac10be5aa22f3a162a4b3a6c5a73f7b4630e5f265"
+    },
+    {
+      "path": "docs/STAGE2-CONFORMANCE.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STAGE2-CONFORMANCE.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "阶段 2 官方条目逐项核对（修正版）",
+      "bytes": 7250,
+      "sha256": "def3d8dbd10611353c86918edbe75fd6f5d16a6a7a0175626894547290524088"
+    },
+    {
+      "path": "docs/START-HERE.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\START-HERE.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 新工作区起点（2026-11-05 收尾 / 23:00 更新）",
+      "bytes": 11520,
+      "sha256": "da121f7752809e32a071b8ea4a8bb30fa6f9630bfec7f42a14ae4121bcb012c2"
+    },
+    {
+      "path": "docs/STATUS-2026-11-10.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STATUS-2026-11-10.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "三页对照归档：启动链 / 移植八步 / 六层栈",
+      "bytes": 7053,
+      "sha256": "850e52fa7a8799dbd92c8cb9c7faf8f21fc3233966c48b3d71b0beec7c47c052"
+    },
+    {
+      "path": "docs/STATUS-2026-11-11.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STATUS-2026-11-11.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "STATUS 2026-11-11 — storage bring-up, SMMU, and the model gate",
+      "bytes": 5209,
+      "sha256": "d17fab8a65e440ebbed6b7d8e2fdd4ec3e96343b1bee49a1247e0d393eb3a6b6"
+    },
+    {
+      "path": "docs/STATUS-2026-11-14.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STATUS-2026-11-14.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Status — 2026-11-14 (UFS takeover, SMMU geometry, ring probe)",
+      "bytes": 3191,
+      "sha256": "04e73b5f4da1fbaff8bb4b3f5275b250694446a0c7e4a78500b672108f94da96"
+    },
+    {
+      "path": "docs/STATUS-2026-11-15.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STATUS-2026-11-15.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Status — 2026-11-15 (UFS: pandora driver port, queue ownership, doorbell)",
+      "bytes": 7456,
+      "sha256": "63ecfda21dc9e688c938cb9dcc57b69470bcb000f8087cb4f754b1682523987d"
+    },
+    {
+      "path": "docs/STATUS-2026-11-17.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STATUS-2026-11-17.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Status — 2026-11-17 (build chain restored; queue ownership proven; fetch still stalls)",
+      "bytes": 3575,
+      "sha256": "946ce05280a50a7c152a3382b9fb6653ae6406c7e7991cd580d9e9b8de2d1b1c"
+    },
+    {
+      "path": "docs/STATUS-2026-11-18.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STATUS-2026-11-18.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Status — 2026-11-18 (UFS: the stall is gone, the host still will not consume the doorbell)",
+      "bytes": 14668,
+      "sha256": "ef40873af3a804443b1e9b6a1db4009f18a7d018c0c61d71013f3cac08fee248"
+    },
+    {
+      "path": "docs/STATUS-2026-11-19.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STATUS-2026-11-19.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Status — 2026-11-19 (UFS: commands complete, data phase is the next wall)",
+      "bytes": 21292,
+      "sha256": "58df7d0655f6ad2569321b2a5b1491838a26eab8c9bb94dc9530b756e519b997"
+    },
+    {
+      "path": "docs/STATUS-2026-11-22.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STATUS-2026-11-22.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "STATUS — 2026-11-22（历史记录）",
+      "bytes": 9395,
+      "sha256": "25c356459220d3a782fad76782fe8abbc7fb26725e3889cde6388842892310bf"
+    },
+    {
+      "path": "docs/STEP1-HOST.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP1-HOST.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 1 · 构建环境核对（nx741j）",
+      "bytes": 3573,
+      "sha256": "4f23722ac08d9440aa2995a8793ce48c2c78c790135b1f3a4097aa6455d1bad3"
+    },
+    {
+      "path": "docs/STEP1-REQUIREMENTS.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP1-REQUIREMENTS.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 1「准备主机和仓库」对照：官方文档 × pandora × NX741J",
+      "bytes": 7043,
+      "sha256": "ba29538702b04a413ed77e34d3c4cf6b0d20286e144c4122d8f0c0ae56806efa"
+    },
+    {
+      "path": "docs/STEP2-SHARED-SUPPORT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP2-SHARED-SUPPORT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 2 · 选择共享支持（SM8850 / nx741j）",
+      "bytes": 4396,
+      "sha256": "f03232cbbd6caf53c732efed4c37ec94b92224f81ceee88ce5019e3844e5a061"
+    },
+    {
+      "path": "docs/STEP4-BUILD-RESOLUTION.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP4-BUILD-RESOLUTION.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 4 · 解析并检查构建配置",
+      "bytes": 5238,
+      "sha256": "3d83d74c3a5bb022881d56a89e3bffb8c9598554460d49b38bd0486ef5bd03d4"
+    },
+    {
+      "path": "docs/STEP5-BRINGUP.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP5-BRINGUP.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "阶段 5：内核入口 → 平台专家 → kext 引导",
+      "bytes": 5271,
+      "sha256": "18cc869a9247787099ab16f20ef408b4f3ea8edace273e6643b35ae7c6969302"
+    },
+    {
+      "path": "docs/STEP5-DEVICE-TREE-FIRMWARE.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP5-DEVICE-TREE-FIRMWARE.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 5 · 硬件描述与固件集成",
+      "bytes": 3773,
+      "sha256": "5bab37009e45325cab07316fc58b1cf5d57eb68a8bafc4e79591c4416bf8897e"
+    },
+    {
+      "path": "docs/STEP6-DRIVERS-MATRIX.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP6-DRIVERS-MATRIX.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 6 · 驱动适配矩阵（nx741j）",
+      "bytes": 15747,
+      "sha256": "c4efa3d6caf9d59291b1cc6dfca048305f0e28cc6a2d861f85c238a3ffc53ba7"
+    },
+    {
+      "path": "docs/STEP6-PLATFORM.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP6-PLATFORM.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 6 · 平台与内存（第 1 阶段）",
+      "bytes": 3466,
+      "sha256": "bd70e3a9001b075a6172bc04c672476a6d186630505786c65bd678d867af0868"
+    },
+    {
+      "path": "docs/STEP6-UFS.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEP6-UFS.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "步骤 6 · UFS 存储（第 2 阶段）",
+      "bytes": 10591,
+      "sha256": "b92c9e7ac13c5a8465c0e9cbd9b7c4fe08d42597abd9ccb52725603f1204272b"
+    },
+    {
+      "path": "docs/STEPS-AUDIT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STEPS-AUDIT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "八个移植步骤本地核对（nx741j）",
+      "bytes": 11869,
+      "sha256": "6bb87da415df066cddf81b78011cd8c1533d83a7187511bc098a40b51a08121b"
+    },
+    {
+      "path": "docs/STORAGE-BRINGUP.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STORAGE-BRINGUP.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "UFS 存储 bring-up（ShengUfs 已接入构建）",
+      "bytes": 3148,
+      "sha256": "09eae0828ec970c1eeb4c77a571fbd0a3686eb22167f76e5cec2fb723879da8b"
+    },
+    {
+      "path": "docs/STORAGE-POLICY.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\STORAGE-POLICY.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Verified-root 策略包（本地生成 + 主机验证）",
+      "bytes": 5775,
+      "sha256": "d7cf4e101cd392aabdd519dcac01b0244e02ac3af4d4a9590c66c3edaf415a5d"
+    },
+    {
+      "path": "docs/SWEET-ROOT-2026-11-22.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\SWEET-ROOT-2026-11-22.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Data A Live 固定 extent 根卷整合（2026-11-22）",
+      "bytes": 7278,
+      "sha256": "08003d9432311ac5ad45d14588de09b49a38c5e55416c206202ca41b20c03a44"
+    },
+    {
+      "path": "docs/T2-VENDOR-MODULE.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\T2-VENDOR-MODULE.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "T2：编译与厂商内核兼容的模块，读运行中的 MCQ/队列地址",
+      "bytes": 6238,
+      "sha256": "32aec0bce97d7786f80b282a7f9565d5ee213268d2390bdc172a96de705688b9"
+    },
+    {
+      "path": "docs/TASKS-AND-ISSUES.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\TASKS-AND-ISSUES.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J task, issue, and evidence ledger",
+      "bytes": 17106,
+      "sha256": "de96bf1da510c0ee115b3d812ea28e6bbe3dc9951aee59f6bbe761f962af315a"
+    },
+    {
+      "path": "docs/TASKS-AND-ISSUES.zh-CN.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\TASKS-AND-ISSUES.zh-CN.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "NX741J 任务、问题与证据总账",
+      "bytes": 15871,
+      "sha256": "07577385d03f1e7f657e2a8b6139e1312ec206b622078e527463e13049155345"
+    },
+    {
+      "path": "docs/TASKS.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\TASKS.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "任务总表（当前工作区：`E:\\default-workspace\\z80u-collect`）",
+      "bytes": 19359,
+      "sha256": "349cb4ab7f857c62f0f140ecc279c91054efdc40c2e4b94679625eec593ca620"
+    },
+    {
+      "path": "docs/TOOLBOX-ROOT-VS-UNIXNU.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\TOOLBOX-ROOT-VS-UNIXNU.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "工具箱免解 BL Root 路线 vs UniXNU efisp 路线",
+      "bytes": 4003,
+      "sha256": "7bfd369a2c2fdbbc4942181c23af3756f70d0af369de3202fe3c257e64a85145"
+    },
+    {
+      "path": "docs/TOUCH-TCM-DRAFT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\TOUCH-TCM-DRAFT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "Synaptics TCM 触摸驱动接口草案",
+      "bytes": 2587,
+      "sha256": "3082fe6efcc32872a7329da8f1b9db36fbc1ec23a7559f96b9704a8e40359e4c"
+    },
+    {
+      "path": "docs/UFS-MCQ-RECIPE.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\UFS-MCQ-RECIPE.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "UFS MCQ 模式寄存器/内存布局配方（SM8850 / vendor 6.12.38）",
+      "bytes": 53095,
+      "sha256": "d90fbe843359cc7a7b34c24ebc4bebcc768555bd55f87b39a191b684a9df820d"
+    },
+    {
+      "path": "docs/UFS-QCOM-PHY-PORT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\UFS-QCOM-PHY-PORT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "选项 A：移植 ufs-qcom 的 PHY/时钟初始化",
+      "bytes": 5821,
+      "sha256": "5883917ebddece67f54298f5ffe9a91751eb8d763c02eb947b874606d907984e"
+    },
+    {
+      "path": "docs/UFS-VENDOR-DIFF.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\UFS-VENDOR-DIFF.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "厂商 UFS 驱动反汇编对照（boot_a 提取的 vmlinux）",
+      "bytes": 6961,
+      "sha256": "b357fcf99145fbf1b35b339365be4567d1f41953814840804afc96bc0034bd24"
+    },
+    {
+      "path": "docs/WCN7880-ADAPTATION.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\WCN7880-ADAPTATION.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "WCN7880 适配差异清单",
+      "bytes": 3333,
+      "sha256": "3229e91d773d41a128193ba10d9cd4bfd8b7b4d395c4375b6e34e6318c545cd3"
+    },
+    {
+      "path": "docs/WSL-ALIGNMENT-2026-11-22.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\WSL-ALIGNMENT-2026-11-22.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "WSL alignment — 2026-11-22",
+      "bytes": 5067,
+      "sha256": "acc32b348cffe0547d55eba70b92f25847f2bd98af3fe107b39fd1ccc5d638a2"
+    },
+    {
+      "path": "docs/WSL2-REBUILD-QEMU-2026-12-05.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\WSL2-REBUILD-QEMU-2026-12-05.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "2026-12-05 WSL2 恢复、原始 IPSW 重建与 QEMU 闸门",
+      "bytes": 6656,
+      "sha256": "c850371bad3778852389846e3d3670a811fb2499f3233ac4473d9ae193cb3916"
+    },
+    {
+      "path": "docs/XNU-DRIVERS-AUDIT.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\docs\\XNU-DRIVERS-AUDIT.md",
+      "kind": "doc",
+      "category": "top-level",
+      "purpose": "XNU 驱动（drivers/xnu-drivers）对照分析",
+      "bytes": 3561,
+      "sha256": "6aabbce8ba1aedd74bbdff7decdc64f0e9baf457653b12fc118698c5817444b6"
+    }
+  ],
+  "scripts": [
+    {
+      "path": "scripts/adapt-adt-qemu.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\adapt-adt-qemu.py",
+      "kind": "script",
+      "category": "QEMU",
+      "purpose": "Move an already-postprocessed ADT's DRAM window to QEMU virt.",
+      "bytes": 1635,
+      "sha256": "8bfb997a774a32148f8fcd7cd32a92563fc509411cf48628d4beb21ec81f7d68"
+    },
+    {
+      "path": "scripts/apply-firmware-overlay.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\apply-firmware-overlay.py",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Copy the NX741J board overlay into the UEFI tree before a firmware build.",
+      "bytes": 911,
+      "sha256": "09a24dca66fc1cf68d7380cfc3cdcb45c13c32bddda94ee6838441a5a574ba41"
+    },
+    {
+      "path": "scripts/apply-framework-patch.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\apply-framework-patch.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Apply the repository's complete UniXNU port patch to a clean pinned checkout.",
+      "bytes": 994,
+      "sha256": "23cf66178ae45a0a377423e164d86c457fa5b8eb8647a22b25952c6f829b0a90"
+    },
+    {
+      "path": "scripts/apply-hfs-meta-snapshot.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\apply-hfs-meta-snapshot.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Build a sparse HFSX image containing the live metadata forks only.\"\"\"",
+      "bytes": 1236,
+      "sha256": "798cc910ff319618d549964ea4d3a902e5c9c9bbfe29438cab8d384cec28cf56"
+    },
+    {
+      "path": "scripts/apply-nx741j-root-bringup.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\apply-nx741j-root-bringup.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Apply the NX741J iOS 16 bring-up state missing from a plain IPSW root.",
+      "bytes": 4129,
+      "sha256": "1f5e58a2046d30c9722bdd3f13ead257c18fd754a91b0e887a0c03b78910cdbe"
+    },
+    {
+      "path": "scripts/apply-wsl-tuning.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\apply-wsl-tuning.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Apply build-friendly Linux VM settings inside this WSL distribution.",
+      "bytes": 431,
+      "sha256": "2be361da9dfdbe7916d170b4249761e8e43535397f31943d5fcb0bd56ee483b4"
+    },
+    {
+      "path": "scripts/assemble-hfs-files.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\assemble-hfs-files.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Assemble HFS+ file extents read through read-hfs-files-9008.ps1.\"\"\"",
+      "bytes": 1858,
+      "sha256": "8b1f7e403872bfbf21d989e49c7f181976661055b0cb6bc62732adc5976527e9"
+    },
+    {
+      "path": "scripts/audit-firstboot-migration.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\audit-firstboot-migration.sh",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "只读审计首启迁移 sentinel、安装容器、lsd 建库与 SpringBoard 状态。",
+      "bytes": 4475,
+      "sha256": "22702313f45401ce64db73fa47cadc55e83df1e2c96bfa7526aa67227f7cd73c"
+    },
+    {
+      "path": "scripts/audit-launchservices-records.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\audit-launchservices-records.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "对照 LaunchServices csstore、IconState 和已安装 bundle。",
+      "bytes": 2984,
+      "sha256": "38d838124bfe4fff7387dc32ec217e24bff45f57d5ab1eac7094327a9eeaaf55"
+    },
+    {
+      "path": "scripts/audit-live-dtb.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\audit-live-dtb.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Compare the nodes this repository claims against the device's live FDT.",
+      "bytes": 7066,
+      "sha256": "fd0983d4f9e19cf0e1987e5e2d2e57612f32520b333c4bba0ba7a298ede02ee6"
+    },
+    {
+      "path": "scripts/audit-system-app-trustcache.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\audit-system-app-trustcache.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "检查 staged system app 主可执行文件是否命中 payload trust cache。",
+      "bytes": 7758,
+      "sha256": "1abbc778759aabcfac9d63e9ff7e00721b673d3bf7d9b845ca8dafcbf64f2add"
+    },
+    {
+      "path": "scripts/build/fw_2017.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build\\fw_2017.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "fw 2017",
+      "bytes": 366,
+      "sha256": "9fbd193a3826d18d6086d60bddffbefbaf892cd24ab1cbcc62d0ad80415e1991"
+    },
+    {
+      "path": "scripts/build/noaes2_2017.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build\\noaes2_2017.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "noaes2 2017",
+      "bytes": 906,
+      "sha256": "4755780c57e5b7839b6213595925d22979d281337815f07fe430231097e32167"
+    },
+    {
+      "path": "scripts/build/patchbuild.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build\\patchbuild.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "patchbuild",
+      "bytes": 482,
+      "sha256": "c0fa882abb6ecb2e48064df63afe10f4f3607c66e4f9470fc486e7e41b434238"
+    },
+    {
+      "path": "scripts/build/pay_step2b_2017.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build\\pay_step2b_2017.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "pay step2b 2017",
+      "bytes": 817,
+      "sha256": "be3f08ce70d0b2ea6b320b4e5f2028016470f1a9bcc19f6426427f8d9eef07e0"
+    },
+    {
+      "path": "scripts/build/qemu_step2_2017.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build\\qemu_step2_2017.sh",
+      "kind": "script",
+      "category": "QEMU",
+      "purpose": "qemu step2 2017",
+      "bytes": 353,
+      "sha256": "93c2af50f667ac8f0735158683180f92e355d0b4ae80d9d7a66d4507a9c8f58f"
+    },
+    {
+      "path": "scripts/build/README.md",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build\\README.md",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Build entry points",
+      "bytes": 821,
+      "sha256": "ccac44d79e0c0fb63d8737c25b5baa463bffbbbbfb2d845b9c01a93c19f0c701"
+    },
+    {
+      "path": "scripts/build-and-qemu-fast.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build-and-qemu-fast.sh",
+      "kind": "script",
+      "category": "QEMU",
+      "purpose": "Fast iteration chain: kernel -> payload -> firmware -> ONE QEMU boot-chain run. The full gate (scripts/build-and-test.sh) additionally runs the six smoke scenarios and the kext...",
+      "bytes": 1990,
+      "sha256": "4ad8e8b6a1427558eb345a99eb79db5ac9f1423453940ffac093f47338335a6f"
+    },
+    {
+      "path": "scripts/build-and-test.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build-and-test.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Route A 的 kernel/payload/firmware 构建与 QEMU 启动门禁。",
+      "bytes": 6238,
+      "sha256": "a9ca929550f18cdc2b52c808a76cf4ed7e8cb70c601432d8677a09bbf5a487f1"
+    },
+    {
+      "path": "scripts/build-fast.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build-fast.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Fast iteration build: kernel -> payload -> firmware, no QEMU smoke. Use scripts/build-and-test.sh for milestones that must pass the gate.",
+      "bytes": 1336,
+      "sha256": "afb30758bbb7b62cc3cf1f3edd0042c1249c98bc76c8a98b4d0e7cd1883a7b24"
+    },
+    {
+      "path": "scripts/build-iosroot-nx741j.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build-iosroot-nx741j.sh",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Build the NX741J iOS 16.7.16 HFS+ root from the original Apple IPSW images. This intentionally has no \"golden image\" input. The root is assembled from: - the three APFS images e...",
+      "bytes": 7246,
+      "sha256": "065088e4e688a5b0c0ab06016dd306def259bcd19f4180b7fb0960d03b97838e"
+    },
+    {
+      "path": "scripts/build-iostorage-family.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build-iostorage-family.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Experimental source IOStorageFamily builder retained for ABI investigation.",
+      "bytes": 7176,
+      "sha256": "e5bf39e6cd2e0993e71b5be3141222f6d1fb8702949f7fe6ab33d9a51e70874c"
+    },
+    {
+      "path": "scripts/build-payload-modes.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build-payload-modes.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Build the two storage payload modes as separate artifacts. normal-root: official iBoot/UniXNU root path probe12: read-only adopt-queue diagnostic that intentionally reports publ...",
+      "bytes": 1821,
+      "sha256": "95c2324b3bfcade17485667531388c402bbc4a48d2483771e0f16b2b21257e5b"
+    },
+    {
+      "path": "scripts/build-proven-route.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build-proven-route.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "从固定输入构建已验证 Route A 根卷、payload 和启动镜像。",
+      "bytes": 6637,
+      "sha256": "3f60396d331e10b430447615ec87d74b934c6b5c0f40ea32a079cb7999e2247d"
+    },
+    {
+      "path": "scripts/build-storage-bringup.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\build-storage-bringup.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Build and fold the storage ABI support into build/sheng-ufs/libShengUfs.a.",
+      "bytes": 10715,
+      "sha256": "0706f0840ba1fd413f523b60970f91263beab39ef75f8344a543391c154b066a"
+    },
+    {
+      "path": "scripts/check-bringup.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\check-bringup.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Check the level 1-3 bring-up invariants against the built artifacts.",
+      "bytes": 12164,
+      "sha256": "926527239f46973f5d64711a338b7e586551052803b0a8af6ef44e7c42ad3877"
+    },
+    {
+      "path": "scripts/check-proven-route.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\check-proven-route.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Static gate for the NX741J shim-loader -> SWEETXNU -> XNU route.\"\"\"",
+      "bytes": 9474,
+      "sha256": "60acb07a8ba1975ce2d879bc4ad6095f91c4aa4236019cec6ffa8d8fb29cad9c"
+    },
+    {
+      "path": "scripts/check-sweet-root.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\check-sweet-root.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Gate the data-a-live extent-root path end to end on the host.",
+      "bytes": 7086,
+      "sha256": "80f488d23e393c121ff5231008f7b6c0527989f29f305f1bd0ed02ba356972cb"
+    },
+    {
+      "path": "scripts/check-wsl-env.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\check-wsl-env.sh",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "检查 WSL CPU、内存、工具链、固件树、内核树和构建输入。",
+      "bytes": 2648,
+      "sha256": "1fbe4a620dd9d374e5e40bfc653b7da6afd16a2e672826b17e13e944021c440b"
+    },
+    {
+      "path": "scripts/ci-local.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\ci-local.sh",
+      "kind": "script",
+      "category": "utility / research",
+      "purpose": "Local build pipeline for NX741J (replaces GitHub Actions). Usage: scripts/ci-local.sh [--check] [--skip-firmware] [--skip-package] --check resolve + assemble the tree + porting-...",
+      "bytes": 1953,
+      "sha256": "225b034d4bf02e653cd650dc543d61261983e7f4d50e8f1464ca0a36eebd3068"
+    },
+    {
+      "path": "scripts/diff-pinned-root.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\diff-pinned-root.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Map changed 4 KiB blocks of a pinned root image onto userdata extents.",
+      "bytes": 6432,
+      "sha256": "f1bf33c8b6c6e23137bf2dea5760776c028b26f11b6fafe3d1fb3c87464dc295"
+    },
+    {
+      "path": "scripts/export-framework-patch.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\export-framework-patch.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Export every tracked and untracked framework change against its pinned base.",
+      "bytes": 1392,
+      "sha256": "6aa8e26ab4b8e451c443a23ba46d21de90c3751183ef9feb06a9b1f14fb1cd7d"
+    },
+    {
+      "path": "scripts/extract-root-delta.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\extract-root-delta.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Extract and hash every changed range named by diff-pinned-root.py.\"\"\"",
+      "bytes": 3059,
+      "sha256": "a1a783933e1d3711fabf37c5b03a9e80091e6cd0180ebd73340dc23cd68357c2"
+    },
+    {
+      "path": "scripts/gen-0021.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\gen-0021.py",
+      "kind": "script",
+      "category": "utility / research",
+      "purpose": "Emit 0021: mirror the kernel console into a DRAM buffer for the loader.",
+      "bytes": 4617,
+      "sha256": "bf67b5f013dff0a4dc6f4db52f0ea79df8c873635599c9317ad33846ac9c4f9c"
+    },
+    {
+      "path": "scripts/generate-handoff-index.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\generate-handoff-index.py",
+      "kind": "script",
+      "category": "utility / research",
+      "purpose": "扫描文档与脚本，生成 DeepSeek Harness 的 JSON/Markdown 归档索引。",
+      "bytes": 14274,
+      "sha256": "5a01088322db0ce9085a5daa20858082126bd73de56d3bb164d8ed0d5cf7db3d"
+    },
+    {
+      "path": "scripts/hfs-file-to-pinfw.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\hfs-file-to-pinfw.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Convert hfs-inode-ranges.py output to mkadt --fw-extents JSON.\"\"\"",
+      "bytes": 1196,
+      "sha256": "25204a52d2fd329e665d7a0b5eaf2c8d27a2357617368e53183a4f83cfa06856"
+    },
+    {
+      "path": "scripts/hfs-inode-ranges.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\hfs-inode-ranges.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Resolve HFS+ catalog inode data extents to userdata LBAs.\"\"\"",
+      "bytes": 3715,
+      "sha256": "d17299b2129909d5dd971e8cd332305c8c3e4c1cb650bca3ad6d9080a3a7e099"
+    },
+    {
+      "path": "scripts/hfs-pinned-ranges.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\hfs-pinned-ranges.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Map HFS+ metadata fork extents through a pinfile table to userdata LBAs.\"\"\"",
+      "bytes": 4380,
+      "sha256": "6a57a84eb8869609fa862d6dc1faae76833a94ce61750f10a5a10bbb085f3759"
+    },
+    {
+      "path": "scripts/host/edl-to-fastboot.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\edl-to-fastboot.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "requires -Version 5.1",
+      "bytes": 5755,
+      "sha256": "f6bada411d584c20929c45eb61ca154df47dbf6dc16807067697a83cdfe6169e"
+    },
+    {
+      "path": "scripts/host/enable-wsl-virtualization.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\enable-wsl-virtualization.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "enable-wsl-virtualization.ps1 - run in an elevated PowerShell (Run as Administrator) Enables the Windows features WSL2 needs and reports the remaining BIOS requirement.",
+      "bytes": 1657,
+      "sha256": "949e52e47a1f4c5ae6fec7291589b14623083dcfcad8d2c83453ed19d281cf0a"
+    },
+    {
+      "path": "scripts/host/fastboot-boot-proven.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\fastboot-boot-proven.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "以 RAM-only `fastboot boot` 运行 Route A，不写 boot 分区。",
+      "bytes": 3343,
+      "sha256": "339db60ff1933f23a232986f7b4fa97aabe21951f67ca60404f3080e93c284c1"
+    },
+    {
+      "path": "scripts/host/flash-boota-9008.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\flash-boota-9008.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "requires -Version 5.1",
+      "bytes": 13417,
+      "sha256": "652fa760627099ebb4baa30e540a328430930cce34827ebc9aeec55354960f60"
+    },
+    {
+      "path": "scripts/host/flash-rawdump-9008.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\flash-rawdump-9008.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "requires -Version 5.1",
+      "bytes": 3397,
+      "sha256": "920b00afddca30245376405460fafb0aa820791a4b6927af7681e5cac8563eab"
+    },
+    {
+      "path": "scripts/host/read-9008.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\read-9008.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "requires -Version 5.1",
+      "bytes": 4727,
+      "sha256": "cc9346e537f9736896e6672545f27db8d4f781f4c41af6e204b4baaaab5f17c6"
+    },
+    {
+      "path": "scripts/host/read-hfs-files-9008.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\read-hfs-files-9008.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "requires -Version 5.1",
+      "bytes": 5104,
+      "sha256": "ce68f160b1a10530b02e3d824c5ee34d10c50404336da3a3e465112711983479"
+    },
+    {
+      "path": "scripts/host/read-hfs-meta-9008.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\read-hfs-meta-9008.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "requires -Version 5.1",
+      "bytes": 5526,
+      "sha256": "4afa34282226a9b7a134be98161977a3106da6671e2a8edab779bac8e6d1b814"
+    },
+    {
+      "path": "scripts/host/read-iosroot-extents-9008.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\read-iosroot-extents-9008.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "从 9008 只读回读固定 39 个根卷 extent。",
+      "bytes": 11154,
+      "sha256": "9032682ccb3f8088c785b63a20d679f33ecccd977c07babc69ad16ef1af4bc8a"
+    },
+    {
+      "path": "scripts/host/repair-super-progress-sector.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\repair-super-progress-sector.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "requires -Version 5.1",
+      "bytes": 3727,
+      "sha256": "f8f9014d28650abdc34c3afa274ff8e2b38180b65e6837ffa8f2c110fdcfbc68"
+    },
+    {
+      "path": "scripts/host/write-iosroot-extents-9008.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\write-iosroot-extents-9008.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "向固定 39 个 userdata extent 写根镜像，支持 UsbReadback 与 TargetSha 门禁。",
+      "bytes": 22419,
+      "sha256": "7e7d0e5037dca6ce8df2687eff3977c2c1b2cbe4a0e24087ba5b9ad3374ced0f"
+    },
+    {
+      "path": "scripts/host/write-proven-route-9008.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\write-proven-route-9008.ps1",
+      "kind": "script",
+      "category": "host / 9008 / fastboot",
+      "purpose": "写入历史已验证 Route A payload/boot 相关分区，必须显式指定目标。",
+      "bytes": 18995,
+      "sha256": "edd9fbf952baa404d9fba5228b33dc88cfa04d681cda307f2766bede45367c64"
+    },
+    {
+      "path": "scripts/inspect-apfs-window.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\inspect-apfs-window.sh",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "List APFS volumes inside one SHNGROOT userdata window without mounting it.",
+      "bytes": 791,
+      "sha256": "caabaa7cf6b2f37a65d8963daf7721717bfa70fce35f8baca5b8970de20777a7"
+    },
+    {
+      "path": "scripts/inspect-app-migration.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\inspect-app-migration.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "检查 staged app、容器和 MCM 迁移状态。",
+      "bytes": 5841,
+      "sha256": "8f76cbee776b12ba0c43287550c1779a0a87b394bc21f4f06c50642f5b15f0cf"
+    },
+    {
+      "path": "scripts/inspect-display-abi.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\inspect-display-abi.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Inspect the IOMobileGraphicsFamily candidate without assuming an OS version.\"\"\" from __future__ import annotations",
+      "bytes": 3565,
+      "sha256": "f5de439e4b1b6eabf1e1633d6dfeec0ad9836dfc5d10657beedbc3bc9ee569ea"
+    },
+    {
+      "path": "scripts/inspect-macho-objc-method.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\inspect-macho-objc-method.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "Inspect Objective-C method metadata in a thin Mach-O.",
+      "bytes": 8004,
+      "sha256": "3228319c85a8ed5183e64a3f861b9c95ce4bdf38e923798227869718b5c411e2"
+    },
+    {
+      "path": "scripts/inspect-postboot-root.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\inspect-postboot-root.sh",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Read-only inventory of the app registration and SpringBoard state in a postboot HFSX snapshot. This script never writes to the image or a device.",
+      "bytes": 5272,
+      "sha256": "09cbe8e3776a0ee7475f14a8870f85a8ca67c56e611c3524fa36d857890da14c"
+    },
+    {
+      "path": "scripts/install-sweet-ufs.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\install-sweet-ufs.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Install the data-a-live UFS-root path into the prepared XNU source tree.",
+      "bytes": 6448,
+      "sha256": "ebfa93656f17dfbbdb3bffb062252a4235dbf04f5d6b7e6c52cb1ff9ad246609"
+    },
+    {
+      "path": "scripts/install-userdata-anchor.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\install-userdata-anchor.sh",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Install only the 4 KiB NXROOTP1 locator into the final userdata block. The anchor verifies the existing SHNGROOT image; this script never moves or rewrites the root image. Dry-r...",
+      "bytes": 3069,
+      "sha256": "591f8495b7978a5e58a7feb452dd5bcb48cf9896fa74af385f4b992508029901"
+    },
+    {
+      "path": "scripts/iosroot-manifest.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\iosroot-manifest.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Record the exact inputs and hashes of a freshly built NX741J iOS root.\"\"\" import argparse import hashlib import json from pathlib import Path",
+      "bytes": 2612,
+      "sha256": "87fbd5b473ef136552e049d197879e91a09dd96a6b35fd9787784b758f359c2a"
+    },
+    {
+      "path": "scripts/lookup-dsc-export.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\lookup-dsc-export.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "Resolve exported symbols in an image inside an iOS dyld shared cache.",
+      "bytes": 9148,
+      "sha256": "3c87a2eae7b1e7e2fcc68b6e0b4819541e30607e52210c71b46b5416ed27b1df"
+    },
+    {
+      "path": "scripts/lookup-dsc-symbol.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\lookup-dsc-symbol.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "Look up symbols in an iOS dyld shared cache local-symbol table.",
+      "bytes": 2831,
+      "sha256": "8df822df6e137ee289f8f983bcfbb8ed8731adef357e012539b0261e994ca856"
+    },
+    {
+      "path": "scripts/macho-to-sweet-payload.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\macho-to-sweet-payload.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "Convert a UniXNU kernel.macho into the SWEETXNU payload container that data-a-live's shim/loader.c understands.",
+      "bytes": 5076,
+      "sha256": "29d9f80bccc9a1055c9cb5585772c0dbca291353f28e1b01472b102dc3850a28"
+    },
+    {
+      "path": "scripts/make-loader-gpt.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\make-loader-gpt.py",
+      "kind": "script",
+      "category": "platform / route",
+      "purpose": "Create the sparse 4K-GPT rawdump disk used by the P7 loader test.\"\"\"",
+      "bytes": 3466,
+      "sha256": "e5aef3ee127f153b58d8dbab2c7bf20e734232472911761021b2c4ca12553520"
+    },
+    {
+      "path": "scripts/mk-adt-dts.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\mk-adt-dts.py",
+      "kind": "script",
+      "category": "platform / route",
+      "purpose": "Derive the ADT source from the device's own device tree.",
+      "bytes": 2593,
+      "sha256": "618a4dcd88007a4d0aa1d675c1f65713210cb60146afa6863a36d0a13430b76f"
+    },
+    {
+      "path": "scripts/mk-mdss-dtsi.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\mk-mdss-dtsi.py",
+      "kind": "script",
+      "category": "platform / route",
+      "purpose": "Generate dts/nx741j-mdss.dtsi from the device's live Android FDT.",
+      "bytes": 24294,
+      "sha256": "d150f3c94d271ae732b00fb28b3ca1d7f3cec5a2f09b06c2b8bcac878edf5126"
+    },
+    {
+      "path": "scripts/mk-qemu-adt.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\mk-qemu-adt.py",
+      "kind": "script",
+      "category": "QEMU",
+      "purpose": "Build the QEMU ADT from the device's own device tree.",
+      "bytes": 3595,
+      "sha256": "dd6046e09dbbfed88949f221c3fa2bef54231e0eaf2a597c8f33abb0a01e7678"
+    },
+    {
+      "path": "scripts/mk-trustcache-bundle.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\mk-trustcache-bundle.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "Convert an IPSW trust-cache IM4P into the flat bundle DarwinBoot validates.",
+      "bytes": 1964,
+      "sha256": "256f9fd456192b3f5a21da508384a58096b0ff684ea5a9475ce4f0049b6b7ae9"
+    },
+    {
+      "path": "scripts/mk-verified-root-policy.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\mk-verified-root-policy.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Generate a verified-root policy envelope for an image.",
+      "bytes": 5730,
+      "sha256": "64d97cce1ce6f827dddcb20c82cc01e2e2c6a541bf72a6bcd397dcf064aeda12"
+    },
+    {
+      "path": "scripts/package.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\package.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "scripts/package.sh - one command from a clean checkout to the boot image and payload. Interface, per https://unixnu.com/zh/porting/packaging: scripts/package.sh [--os 17|27|PROF...",
+      "bytes": 6858,
+      "sha256": "2f9f313272f05856a79e498b2c7fe3d3860b913eae7a4882d52e5315b92e4a0b"
+    },
+    {
+      "path": "scripts/patch-native-ufs-adopt-fix.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\patch-native-ufs-adopt-fix.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Board patches for ShengUfs at the revision the UFS porting guide pins.",
+      "bytes": 17767,
+      "sha256": "5530cdf0c25fb006c543a208130ed7a3269ff75e1d8b4b1cc57502850e448689"
+    },
+    {
+      "path": "scripts/patch-native-ufs-cold-init.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\patch-native-ufs-cold-init.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Applies the device driver patch (adopt-transport root publication).",
+      "bytes": 24456,
+      "sha256": "7b2fd0cef09d099b52a1f73adcbdb79cb7f854178f313d06241ab7e63faf3b97"
+    },
+    {
+      "path": "scripts/patch-native-ufs-root-anchor.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\patch-native-ufs-root-anchor.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Teach ShengUfs to locate a relocated SHNGROOT image without nxroot-lba.",
+      "bytes": 28214,
+      "sha256": "03f2793e2ce0be7b279deb91221a128e43f46f8b606eeeb0d07ad8fe7f857013"
+    },
+    {
+      "path": "scripts/postprocess-ios-adt.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\postprocess-ios-adt.py",
+      "kind": "script",
+      "category": "platform / route",
+      "purpose": "Apply the data-a-live contract to UniXNU's live-FDT-derived ADT.",
+      "bytes": 12909,
+      "sha256": "d6f94cb38ab13246dcc532814c8ffcacac20e726737da6280360deee2b4e5a59"
+    },
+    {
+      "path": "scripts/prelink-status.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\prelink-status.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Report prelink qualification status and the evidence still required.\"\"\" import json import sys from pathlib import Path",
+      "bytes": 1012,
+      "sha256": "cbd83405cb9c07cce57e072999c9a88cd9eb9383c13d1b2761c01cfb008e6fcc"
+    },
+    {
+      "path": "scripts/prepare-local-inputs.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\prepare-local-inputs.sh",
+      "kind": "script",
+      "category": "utility / research",
+      "purpose": "Rebuild deterministic payload inputs from the local IPSW extraction.",
+      "bytes": 892,
+      "sha256": "336325955e7fa693912146069f991d9f848ce40f731e57e144423567ae05d0f0"
+    },
+    {
+      "path": "scripts/prepare-system-app-migration.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\prepare-system-app-migration.py",
+      "kind": "script",
+      "category": "iOS migration / analysis",
+      "purpose": "构造受迁移门控的根卷状态，删除可重建数据库并恢复 build state。",
+      "bytes": 12145,
+      "sha256": "29d15c804c9a0857c73de60a3253c2e945a1d844ebc22107f4f6ecceab4b5045"
+    },
+    {
+      "path": "scripts/prepare-verified-root.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\prepare-verified-root.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Sign SHNGROOT windows and add header-only VerifiedRoot policies to userdata.",
+      "bytes": 11641,
+      "sha256": "cc3e88411ad12a42b6ae09818c8a58519a203d53c62c6073401f4503aca04e6e"
+    },
+    {
+      "path": "scripts/probe-mode.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\probe-mode.py",
+      "kind": "script",
+      "category": "utility / research",
+      "purpose": "Toggle the kernel bring-up probe in board.toml (on: reset after SYMBOL, off: none).",
+      "bytes": 1674,
+      "sha256": "2309737eccfbef86b1f91719636cec0165caa4f0b5c11876364dfdfa13ae4774"
+    },
+    {
+      "path": "scripts/qemu-loader-chain.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\qemu-loader-chain.sh",
+      "kind": "script",
+      "category": "QEMU",
+      "purpose": "Boot the P7 loader through AAVMF, make it read a sparse 4K-GPT rawdump, then jump into the same FD used by the phone. Host-only MMIO diagnostics are compiled out; GPT, payload/F...",
+      "bytes": 3010,
+      "sha256": "0a628ac5a4ec730e6ae8dbba9ab6d78c434a58b26a0c26aa3d110090d8d023c2"
+    },
+    {
+      "path": "scripts/qemu-nx741j.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\qemu-nx741j.sh",
+      "kind": "script",
+      "category": "QEMU",
+      "purpose": "Boot the real payload (kernel + ADT + trust cache) through UniXNU and DarwinBoot inside QEMU, so a change can be tested before it touches the phone. scripts/qemu-nx741j.sh <buil...",
+      "bytes": 5847,
+      "sha256": "d1a5a1802f3fba4cf9526cee422ffa1e4398f28eda902519383863c4462151ea"
+    },
+    {
+      "path": "scripts/qemu-screenshot.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\qemu-screenshot.py",
+      "kind": "script",
+      "category": "QEMU",
+      "purpose": "Take one screenshot from a running QEMU over QMP (no display needed).",
+      "bytes": 1155,
+      "sha256": "af1065a61c26e2bcd248514ec7cd60e9fd1b7374f150460d5729b735afc69eb7"
+    },
+    {
+      "path": "scripts/read-device-identity.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\read-device-identity.sh",
+      "kind": "script",
+      "category": "utility / research",
+      "purpose": "Print the device identity used by build.unique_chip_id and the payload platform seed. The value comes from the bootloader fuse: ro.boot.unique_chip_id.",
+      "bytes": 790,
+      "sha256": "50c790f40be7a1eab76942b83b9d7700454da0cc8a447b70c96d4f14b3d168a3"
+    },
+    {
+      "path": "scripts/read-iosroot-device.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\read-iosroot-device.ps1",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Android ADB 流式或 pull 回读根镜像，并强制整镜像 SHA-256。",
+      "bytes": 6116,
+      "sha256": "038c161d097c268fa90d4fc6a52ed76ce738841bf3dd67e18ad9a0822580b232"
+    },
+    {
+      "path": "scripts/repair-app-icon-state.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\repair-app-icon-state.py",
+      "kind": "script",
+      "category": "utility / research",
+      "purpose": "Find and optionally repair built-in applications missing from IconState.",
+      "bytes": 4323,
+      "sha256": "cb1ada68e8ee05670948af432c3131db1447d56eef4760ffcfc8100cff19374d"
+    },
+    {
+      "path": "scripts/run-local-gate.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\run-local-gate.ps1",
+      "kind": "script",
+      "category": "utility / research",
+      "purpose": "run local gate",
+      "bytes": 1036,
+      "sha256": "caeae12677ca03b5d6afee9900c2fb6ea8d1ad24634c6f06bd8b4878bb90c41b"
+    },
+    {
+      "path": "scripts/run-proven-loader-qemu.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\run-proven-loader-qemu.sh",
+      "kind": "script",
+      "category": "QEMU",
+      "purpose": "运行已验证 loader/payload/ADT/XNU 的 QEMU 入口测试。",
+      "bytes": 1183,
+      "sha256": "90438d58439ee8f4d3da7e895dd48c16849967c9e63e24a5213f0b59bf47f6d6"
+    },
+    {
+      "path": "scripts/stage-proven-gpu.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\stage-proven-gpu.py",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Stage the previously proven NX741J Metal bundle and firmware pack.\"\"\"",
+      "bytes": 3216,
+      "sha256": "cb2144df522a3e62b2b2a8b5c6abc6984acfe514b62cd57ab42f85be0051baaf"
+    },
+    {
+      "path": "scripts/switch-route.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\switch-route.sh",
+      "kind": "script",
+      "category": "platform / route",
+      "purpose": "整体切换 Route A 或 Route B 的 board、defconfig 与 XNU series。",
+      "bytes": 3234,
+      "sha256": "6807c4cec573653073aa6bd3dd9e018d39f5fd74040e257ec3fada80c78a5e5d"
+    },
+    {
+      "path": "scripts/sync-delta-base-from-audit.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\sync-delta-base-from-audit.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Apply live audit blocks into a partial base image and refresh delta hashes.\"\"\"",
+      "bytes": 2111,
+      "sha256": "1b61cb54b5d2acbe58f21b0be1f21221e5e962beeb9d965d40d9a00bb00d3f49"
+    },
+    {
+      "path": "scripts/sync-framework-to-wsl.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\sync-framework-to-wsl.sh",
+      "kind": "script",
+      "category": "build / integration",
+      "purpose": "Sync only the framework files changed by this port from the E-drive mirror into the active ext4 build tree. Device scripts and board files stay in the device repository and are...",
+      "bytes": 1638,
+      "sha256": "1a64d0b483926a6cda96eb34d7ad3294ac8893f36b56de5b09cf3bdec23597b0"
+    },
+    {
+      "path": "scripts/userdata-anchor.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\userdata-anchor.py",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Create or inspect the 4 KiB tail locator for a relocated SHNGROOT image.",
+      "bytes": 5361,
+      "sha256": "3f1faef289e96710324e7d2fd0257495de5ea3116e9cf0b19a005e668b844992"
+    },
+    {
+      "path": "scripts/verify-app-installation.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\verify-app-installation.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "对迁移门控根镜像执行 fail-closed 离线验收。",
+      "bytes": 8757,
+      "sha256": "04a8105c93777d72d8b2279649beb98234de666fcff2d55ccfbd960103e034ab"
+    },
+    {
+      "path": "scripts/verify-proven-root.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\verify-proven-root.sh",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Reject a structurally complete HFSX image whose launchd payload is zero or otherwise not the pinned 20H392 executable.",
+      "bytes": 1103,
+      "sha256": "03e366b274492b67b2ba6e2b3a1dff7c4cd8d6cede8cdb94df223923251d3af9"
+    },
+    {
+      "path": "scripts/verify-verified-root.py",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\verify-verified-root.py",
+      "kind": "script",
+      "category": "audit / verification",
+      "purpose": "Verify header-only policies against the actual windows in userdata-root.img.\"\"\" from __future__ import annotations",
+      "bytes": 4433,
+      "sha256": "41f29a0bdeebb759d4b3b0b9244cc2578ee401ac14eef6ef67a7933126199ef3"
+    },
+    {
+      "path": "scripts/with-postboot-root.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\with-postboot-root.sh",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "在 WSL 中安全挂载 HFSX 镜像并执行只读检查。",
+      "bytes": 1612,
+      "sha256": "4d3f7d7561a8760ff0575ebf4a8ed79e593f3f50d8c4b9c85f6636ce90c19d6e"
+    },
+    {
+      "path": "scripts/write-iosroot-device.ps1",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\write-iosroot-device.ps1",
+      "kind": "script",
+      "category": "root / HFS / storage",
+      "purpose": "Android ADB 暂存上传并用多线程 pinfile rawimport 写入根卷。",
+      "bytes": 6148,
+      "sha256": "600d7f771ebbfbf5b3f04e65b03f67665696a0d073108bbde9d210db6a6ff6a2"
+    },
+    {
+      "path": "scripts/wsl-env.sh",
+      "absolute_path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\wsl-env.sh",
+      "kind": "script",
+      "category": "platform / route",
+      "purpose": "Resolve the local Linux build inputs without baking one user's home directory into every build entry point. Callers may override each value explicitly.",
+      "bytes": 1778,
+      "sha256": "263414b9485cb9a7a87d4a2b2c0f1a7db1a54248f078dc937448720107f3abb3"
+    }
+  ],
+  "notes": [
+    "Large images, IPSWs, complete reports, and build products are intentionally excluded.",
+    "The authoritative task ledger is docs/TASKS-AND-ISSUES.zh-CN.md; docs/TASKS-AND-ISSUES.md mirrors it in English.",
+    "Run this generator again after changing docs or scripts."
+  ]
+}

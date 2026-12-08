@@ -1,0 +1,303 @@
+diff --git a/NativeUfs.cpp b/NativeUfs.cpp
+index af2f933..06c58eb 100644
+--- a/NativeUfs.cpp
++++ b/NativeUfs.cpp
+@@ -986,6 +986,29 @@ static void hostWrite (unsigned offset, uint32_t value)
+ 
+ #include "RootCommands.h"
+ 
++// Pacing for the completion poll (see RootCommands.h). Installed from start() when
++// `native-ufs-wait=1` is on the command line; `native-ufs-spin-us` bounds the fast
++// polling window (default 200 us, matching the official small-command guidance).
++static void ufsWaitSleep (void)
++{
++  if (ml_get_interrupts_enabled ()) {
++    IOSleep (1);
++    return;
++  }
++  IODelay (2);
++}
++
++void native_ufs_set_wait (uint32_t enable, uint32_t spinUs)
++{
++  if (!enable) {
++    native_ufs_sleep_hook = nullptr;
++    native_ufs_spin_polls = 0;
++    return;
++  }
++  native_ufs_spin_polls = spinUs / 2;   // one poll costs IODelay(2)
++  native_ufs_sleep_hook = ufsWaitSleep;
++}
++
+ // Bring the live controller up for reading: map, SMMU pass-through for the UFS stream, take over
+ // the request list, wake the device from UFS-PowerDown and wait for LUN 0 to be ready.
+ // `why` receives a short reason on failure.
+@@ -1530,6 +1553,41 @@ extern "C" int native_ufs_log_panic (void)
+   return gLogRegionBlocks != 0;
+ }
+ 
++// Panic path: copy the kernel's RAM console ring into the log window. Called from the
++// panic hook through a weak symbol, so a kernel without a log window simply skips it.
++// No allocation, no new locks: gHostPanic must already be set by native_ufs_log_panic().
++extern "C" int native_ufs_log_panic_write (const void *src, uint32_t bytes)
++{
++  if (!src || !bytes) return 0;
++  if (!gLogRegionBlocks) {
++    const char *why = "";
++    if (!native_ufs_log_open (nullptr, nullptr, &why)) return 0;
++  }
++  const uint32_t blocks = (bytes + 4095) / 4096;
++  const uint8_t *at = static_cast<const uint8_t *> (src);
++  uint32_t done = 0;
++  while (done < blocks) {
++    uint32_t chunk = blocks - done > kDataMax / 4096 ? static_cast<uint32_t> (kDataMax / 4096) : blocks - done;
++    uint8_t *bounce = static_cast<uint8_t *> (IOMalloc (chunk * 4096));
++    if (!bounce) return 0;
++    for (uint32_t i = 0; i < chunk * 4096; ++i) {
++      uint32_t offset = done * 4096 + i;
++      bounce[i] = offset < bytes ? at[offset] : 0;
++    }
++    IOReturn rc = hostWrite4k (0, gLogRegionFirst + 2 + done, chunk, bounce);
++    IOFree (bounce, chunk * 4096);
++    if (rc != kIOReturnSuccess) return 0;
++    done += chunk;
++  }
++  return hostSyncCache () == kIOReturnSuccess;
++}
++
++// Name the panic hook in xnu/0023 calls (weak symbol): keep one implementation.
++extern "C" int nxl_log_flush (const void *src, unsigned int bytes)
++{
++  return native_ufs_log_panic_write (src, bytes);
++}
++
+ // Re-read the GPT header and entry array and compare their CRCs with what was recorded at root start. 0 = unchanged.
+ extern "C" unsigned native_ufs_store_gpt_check (void)
+ {
+@@ -2135,11 +2193,91 @@ static void mediaReportThread (void *, wait_result_t)
+   panic ("%s", gMediaReport);
+ }
+ 
++// Read-only throughput benchmark (native-ufs-probe=14). The transport is single-slot,
++// so this measures queue depth 1: sequential 128 KiB reads and 4 KiB random reads on
++// LUN 0 inside the userdata range. The official gate asks for QD 1/8/32; QD > 1 needs a
++// multi-slot request list, which this driver does not have yet, so the report says so.
++static void runReadBench (void)
++{
++  const char *why = "";
++  if (!hostBringUp (&why)) {
++    IOLog ("ShengUfs bench: bring-up failed: %s\n", why);
++    return;
++  }
++  RootLayout *layout = static_cast<RootLayout *> (IOMalloc (sizeof (RootLayout)));
++  if (!layout || !findRootLayout (layout, &why)) {
++    IOLog ("ShengUfs bench: layout failed: %s\n", why);
++    if (layout) IOFree (layout, sizeof (RootLayout));
++    return;
++  }
++  const uint64_t first = layout->userdataFirst + 0x20000;
++  const uint64_t last = layout->userdataLast;
++  IOFree (layout, sizeof (RootLayout));
++
++  unsigned seqMiB = 64, randOps = 4096;
++  PE_parse_boot_argn ("native-ufs-bench-mib", &seqMiB, sizeof (seqMiB));
++  PE_parse_boot_argn ("native-ufs-bench-rand", &randOps, sizeof (randOps));
++  if (!seqMiB || seqMiB > 4096) seqMiB = 64;
++  if (randOps > 65536) randOps = 65536;
++
++  uint8_t *buf = static_cast<uint8_t *> (IOMalloc (kDataMax));
++  if (!buf) {
++    IOLog ("ShengUfs bench: no buffer\n");
++    return;
++  }
++
++  const uint32_t blocksPerRead = kDataMax / 4096;           // 32 blocks = 128 KiB
++  const uint64_t reads = (uint64_t) seqMiB * 1024 * 1024 / kDataMax;
++  uint64_t t0 = mach_absolute_time ();
++  IOReturn rc = kIOReturnSuccess;
++  uint64_t completed = 0;
++  for (uint64_t i = 0; i < reads; ++i) {
++    uint64_t lba = first + i * blocksPerRead;
++    if (lba + blocksPerRead > last) break;
++    rc = hostRead4k (0, lba, blocksPerRead, buf);
++    if (rc != kIOReturnSuccess) break;
++    ++completed;
++  }
++  uint64_t t1 = mach_absolute_time ();
++  uint64_t ns = 0;
++  absolutetime_to_nanoseconds (t1 - t0, &ns);
++  uint64_t doneMiB = completed * kDataMax / (1024 * 1024);
++  IOLog ("ShengUfs bench: qd1 seq %llu MiB in %llu ms = %llu MiB/s rc=%d\n",
++         doneMiB, ns / 1000000ULL, ns ? (doneMiB * 1000000000ULL / ns) : 0ULL, (int) rc);
++
++  const uint64_t span = last > first ? last - first : 1;
++  uint64_t seed = 0x9e3779b97f4a7c15ULL;
++  uint64_t ops = 0;
++  t0 = mach_absolute_time ();
++  for (unsigned i = 0; i < randOps; ++i) {
++    seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
++    uint64_t lba = first + (seed >> 33) % span;
++    rc = hostRead4k (0, lba, 1, buf);
++    if (rc != kIOReturnSuccess) break;
++    ++ops;
++  }
++  t1 = mach_absolute_time ();
++  ns = 0;
++  absolutetime_to_nanoseconds (t1 - t0, &ns);
++  IOLog ("ShengUfs bench: qd1 rand4k %llu ops in %llu ms = %llu IOPS rc=%d\n",
++         ops, ns / 1000000ULL, ns ? (ops * 1000000000ULL / ns) : 0ULL, (int) rc);
++
++  IOFree (buf, kDataMax);
++}
++
+ bool NativeUfs::start (IOService *provider)
+ {
+   unsigned probe = 0, rootMode = 0;
+   PE_parse_boot_argn ("native-ufs-probe", &probe, sizeof (probe));
+   PE_parse_boot_argn ("native-ufs-root", &rootMode, sizeof (rootMode));
++  {
++    unsigned wait = 0, spinUs = 200;
++    if (PE_parse_boot_argn ("native-ufs-wait", &wait, sizeof (wait))) {
++      PE_parse_boot_argn ("native-ufs-spin-us", &spinUs, sizeof (spinUs));
++      native_ufs_set_wait (wait, spinUs);
++      IOLog ("ShengUfs: completion poll wait=%u spin=%uus\n", wait, spinUs);
++    }
++  }
+   native_ufs_probe_requested = probe != 0;
+   // Default: match for observability only, never touch the controller. Hardware work runs once,
+   // from the root-device personality; the ufshc nub match stays observation-only.
+@@ -2164,6 +2302,10 @@ bool NativeUfs::start (IOService *provider)
+   if ((probe >= 3 && probe <= 5) || probe == 9) {
+     adoptAndRead (probe);
+   }
++  if (probe == 14) {
++    runReadBench ();
++    return false;
++  }
+   if (probe == 10) {
+     // Read-only check before anything is flashed: LUN 0 GPT -> "userdata" -> its first block.
+     const char *why = "";
+@@ -2254,6 +2396,82 @@ bool NativeUfs::start (IOService *provider)
+   return false;
+ }
+ 
++// ---- Persistent boot record (A1) ---------------------------------------------------
++// ShengUfs already owns a bounded log window (native_ufs_log_open/write); this consumer
++// writes the NXLOG v1 header plus one boot record so a panic-free boot leaves evidence
++// that survives a reset. The layout is shared with scripts/read-route-log.py --log-region
++// and scripts/host/nxlog-fixture.py.
++static void putLe32 (uint8_t *at, uint32_t value)
++{
++  at[0] = uint8_t (value); at[1] = uint8_t (value >> 8);
++  at[2] = uint8_t (value >> 16); at[3] = uint8_t (value >> 24);
++}
++
++static void putLe16 (uint8_t *at, uint16_t value)
++{
++  at[0] = uint8_t (value); at[1] = uint8_t (value >> 8);
++}
++
++static void putLe64 (uint8_t *at, uint64_t value)
++{
++  putLe32 (at, uint32_t (value));
++  putLe32 (at + 4, uint32_t (value >> 32));
++}
++
++static uint32_t textLength (const char *s)
++{
++  uint32_t n = 0;
++  while (s && s[n] && n < 4096) ++n;
++  return n;
++}
++
++static void writeBootRecord (void)
++{
++  const char *why = "";
++  uint64_t first = 0, blocks = 0;
++  if (!native_ufs_log_open (&first, &blocks, &why)) {
++    IOLog ("ShengUfs log: region off (%s)\n", why);
++    return;
++  }
++  uint8_t *header = static_cast<uint8_t *> (IOMalloc (4096));
++  uint8_t *record = static_cast<uint8_t *> (IOMalloc (4096));
++  if (!header || !record) {
++    if (header) IOFree (header, 4096);
++    if (record) IOFree (record, 4096);
++    IOLog ("ShengUfs log: no buffer\n");
++    return;
++  }
++  for (unsigned i = 0; i < 4096; ++i) { header[i] = 0; record[i] = 0; }
++
++  header[0] = 'N'; header[1] = 'X'; header[2] = 'L'; header[3] = 'G';
++  putLe32 (header + 4, 1);              // version
++  putLe32 (header + 8, 4096);           // header_bytes
++  putLe32 (header + 12, 4096);          // text_offset
++  putLe64 (header + 16, mach_absolute_time ());   // boot_id (ticks)
++  const char *args = PE_boot_args ();
++  uint32_t argsLen = textLength (args);
++  if (argsLen > 960) argsLen = 960;
++  putLe32 (header + 56, argsLen);
++  for (uint32_t i = 0; i < argsLen; ++i) header[60 + i] = uint8_t (args[i]);
++  putLe32 (header + 0x400, 0xA5A5C0DE);  // complete
++  putLe32 (header + 0x404, 1);           // messages
++
++  const char *text = "boot: root published";
++  uint32_t len = textLength (text);
++  putLe32 (record, len);
++  putLe16 (record + 4, 3);               // level 3 = info
++  putLe16 (record + 6, 0);               // flags
++  putLe64 (record + 8, mach_absolute_time ());
++  for (uint32_t i = 0; i < len; ++i) record[16 + i] = uint8_t (text[i]);
++
++  int ok = native_ufs_log_write (0, 1, header) && native_ufs_log_write (1, 1, record) &&
++           native_ufs_log_sync ();
++  IOLog ("ShengUfs log: boot record %s (region LBA %llu, %llu blocks)\n",
++         ok ? "written" : "FAILED", first, blocks);
++  IOFree (header, 4096);
++  IOFree (record, 4096);
++}
++
+ // Boot the root image's windows as block devices. Soft-fails (logs, publishes nothing).
+ bool NativeUfs::startRoot (IOService *provider)
+ {
+@@ -2365,6 +2583,7 @@ bool NativeUfs::startRoot (IOService *provider)
+                           "root window preparation failed");
+     return false;
+   }
++  writeBootRecord ();
+   return true;
+ }
+ 
+diff --git a/RootCommands.h b/RootCommands.h
+index 2cebfac..5980293 100644
+--- a/RootCommands.h
++++ b/RootCommands.h
+@@ -1,5 +1,10 @@
+ // SPDX-License-Identifier: BSD-2-Clause-Patent
+ // Shared production command path. Included inside the root transport namespace.
++// Completion-poll pacing. The production TU installs a sleep hook through
++// native_ufs_set_wait() when the `native-ufs-wait` boot argument is present; the
++// host harness leaves both at zero, so it keeps the legacy IODelay(2) pacing.
++static volatile uint32_t native_ufs_spin_polls = 0;
++static void (*native_ufs_sleep_hook) (void) = nullptr;
+ // The host harness replaces only MMIO, DMA synchronization, clock and lock primitives.
+ struct HardwareTransferPort {
+   uint64_t deadline;
+@@ -10,7 +15,16 @@ struct HardwareTransferPort {
+     return *reinterpret_cast<volatile uint32_t *> (gHost.virt + 8) & 0xff;
+   }
+   bool expired () { return mach_absolute_time () >= deadline; }
+-  void delay () { IODelay (2); }
++  void delay () {
++    // Poll fast for a short window, then let the CPU sleep between polls instead
++    // of holding it in IODelay (official UFS guidance: poll ~200 us, then sleep).
++    if (native_ufs_sleep_hook && ++polls > native_ufs_spin_polls) {
++      native_ufs_sleep_hook ();
++      return;
++    }
++    IODelay (2);
++  }
++  uint32_t polls = 0;
+ };
+ 
+ static void putBe32 (uint8_t *at, uint32_t value)

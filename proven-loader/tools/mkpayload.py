@@ -123,12 +123,22 @@ def decode(raw, fmt, image_base):
 
 
 def add_ramdisk_to_adt(adt_blob, phys, size):
-    """Return the ADT with /chosen/memory-map RAMDisk = <phys, size> (two uintptr_t)."""
+    """Return the ADT with /chosen/memory-map RAMDisk = <phys, size> (two uintptr_t).
+
+    mkadt emits RAMDisk as a 16-byte placeholder; replace it when present.
+    """
     root, _ = adt.parse(adt_blob)
     chosen = next(c for c in root.children if c.name == 'chosen')
     mmap = next(c for c in chosen.children if c.name == 'memory-map')
-    assert mmap.prop('RAMDisk') is None, 'ADT already has a RAMDisk'
-    mmap.props.append(('RAMDisk', 0, struct.pack('<2Q', phys, size)))
+    value = struct.pack('<2Q', phys, size)
+    for i, (n, flags, v) in enumerate(mmap.props):
+        if n == 'RAMDisk':
+            if flags & 1:
+                mmap.props[i] = ('RAMDisk', 0, value)
+                break
+            raise AssertionError('ADT already has a real RAMDisk range')
+    else:
+        mmap.props.append(('RAMDisk', 0, value))
     return adt.serialize(root)
 
 

@@ -157,6 +157,18 @@ findings = [
   "Layer 4 remains blocked: the menu countdown ends in MemoryDump and the DARWINBOOT Boot called line never appears (docs/OPEN-ITEMS.md item 2).",
   "V67 regression: UniXNUDxe writes no Boot#### (the BDS never loads UniXNU) and the TLMM key probe faults; V68 adds a direct-start fallback and removes the keys driver from the FV. Current firmware is implemented, not device-verified for the menu path.",
   "board.toml also selects ArmSmmu4K now: it is a kit, not an archive, and the storage archive compiles it in; this area is unchanged by that selection.",
+  "2026-12-05 ADT audit against the official device-tree page: proven-loader/tools/mkadt_nx741j.py now emits /psci, osenvironment=main, the three /chosen/memory-map placeholders (RAMDisk, PackedRAMDisk, TrustCache as 16-byte placeholder properties), real E/P cluster types ('E' for cpu0-5, 'P' for cpu6-7, the characters XNU's ml_parse_cpu_topology compares against), unixnu,adt-name on every exported node, plus inert touch (Synaptics TCM) and backlight (DCS 0x51) nodes.",
+  "Multi-core stays opt-in: mkadt_nx741j.py --smp marks all eight cores running; the default image keeps only cpu0 running so the proven 2026-12-05 boot is not silently changed. /psci is emitted in both variants and is declarative until --smp has device evidence.",
+  "TLMM note recorded in dts/nx741j-hw.dtsi: the block base stays 0x0f000000 but GPIO n registers are at base + 0x100000 + 0x1000*n; reading base + 0x1000*n (0x0f065000 for GPIO 101) stalls the interconnect and resets the phone, so this reg must not be 'fixed' to 0x0f100000.",
+  "Route A uses a different boot vehicle than this area's UEFI path: ABL -> boot_a arm64 Image (loader shim) -> SWEETXNU payload -> XNU, the data-a-live lineage. The UEFI requirements of this area (FD with the six modules, UNIXNU menu, 180 s boot guard, Advanced Logger QR) are therefore not-applicable to Route A rather than incomplete; the Route A equivalents that do apply are the boot image format, payload/ADT/trust-cache placement, handoff registers and the firmware pack extents.",
+  "addtrustcache.py and mkpayload.py now fill the ADT memory-map placeholders instead of asserting that RAMDisk/TrustCache are absent; without this the 2026-12-05 placeholder ADT makes the next payload build fail. Verified with a synthetic SWEETXNU payload: 1 module of 2760 entries lands at phys 0x8c0ffc000 and the RAMDisk placeholder stays flagged.",
+  "Static gate re-run after the loader/tool changes: PASS on loader-boot.img 797e894d, 16 segments, trust caches 2761/91, firmware 512 blocks, ADT 23112 B (the image still carries the pre-fix ADT until the payload is rebaked).",
+  "Watchdog: build-proven-route.sh now sets wdt=1 by default (WDT=-1 only for triaging a known false positive), so a masked-interrupt or preemption hang panics into the captured console instead of looking like a dead boot.",
+  "Log capture: scripts/read-route-log.py collects either the in-RAM NXLOG1 console ring from a RAM dump or the files a booted root wrote (mobile_installation.log.0, logd.0.log, AKSSetup.log, lockdownd.log), mounting the 16 GiB image read-only and writing manifest.json with sizes and SHA-256; docs/ROUTE-A-LOG-CAPTURE.md maps the official six log stages onto Route A.",
+  "Route A payload rebaked on 2026-12-05 with the fixed ADT and wdt=1: loader-boot.img 1d48ab1f, 16 segments, adt_bytes 25036, trust caches 2761/91, firmware 512 blocks; check-proven-route.py PASS, and the shim QEMU gate reproduces the reference run exactly (fb.txt 903 B, stops at the modelled GIC limit).",
+  "Two ADT changes were proven boot-breaking on this kernel and are now opt-in: memory-map placeholders make it data-abort before console init, and cluster-type E/P does the same; add_osenv/add_psci/add_adt_name/add_touch_nodes/all add cluster-id or cluster-core-id variants all reached 903 B. Only the combined revert also booted, which is why the shipped default keeps SMP and no placeholders.",
+  "Kernel rebuild on 2026-12-05: a from-scratch tree compiles XNU and builds every archive recipe only when the sources are on ext4 and the object dir is tmpfs (9p made a single pass take hours); the run then stops in prelink with 'External PC-relative encoding at 0xfffffff005b8c4ec; no instruction rewrite supported' against /opt/work/ipsw/kernelcache.arm64, so the proven k39-amfi.macho is still the boot kernel.",
+  "Boot menu: data-a-live's bootmgr is vendored under bootmgr/ with NX741J geometry, a WSL toolchain build and a slot.py that matches extents to whichever ADT property holds them. The menu plus stock Android fallback packs into a 96 MiB boot_b image (sha256 30a7ce03) but the iOS slot area is 37.2 MiB while the loader Image is 54.3 MB; gzip -9 is 6.79 MB, so a compressed slot plus a freestanding inflate is the viable port (docs/BOOTMGR-2026-12-05.md).",
 ]
 completion = [
   "SILICIUM_UEFI.fd builds and contains UniXNU, DarwinBoot, the ramdisk block driver and the log exporter",
@@ -166,11 +178,22 @@ limits = [
   "Stage 4 (DarwinBoot -> XNU) is not passing: the payload entry ends in a black screen and MemoryDump before kernel output",
   "The UEFI keyboard/keypad path is unsolved: vendor PmicDxeLa asserts in pm_rpmh.c:659 because RPMH->RSC/SCM is absent, and ScmDxeCompat is the same binary as TzDxeLA",
   "The DTBExtnProtocol provider does not exist anywhere in Binaries/nx741j, so every DAL/PMIC consumer that needs it is limited",
+  "Route A /chosen still omits ephemeral-storage and darwinboot-memory-size: the first only matters for ramdisk boots and the second only for the DarwinBoot handoff, which Route A replaces with the loader",
+  "root-matching is intentionally absent: the Route A storage driver selects its root with the ufsroot= boot argument instead of the official volume-UUID match",
+  "unique-chip-id is still the synthetic 'NX741J'+1 value; the real ECID can be passed with --unique-chip-id / NX741J_ECID but has not been recorded yet",
+  "The fixed ADT is not inside any boot image yet: rebuilding payload/boot_a needs the kernel Mach-O, which only ./unixnu build kernel in WSL produces",
+  "Route A has no boot menu, no boot-loop guard and no log export: a bad payload needs a 9008 boot_a reflash, kernel output is only the framebuffer console plus the HFSX capture, and wdt=1 bounds only software hangs (there is no hardware watchdog ping)",
+  "The bootmgr port cannot carry the current loader uncompressed (54.3 MB image vs 37.2 MiB slot) and its update_ios.sh is not adapted yet (needs ADB root, the nx741j device name and two pinned files); flashing boot_b stays a manual, reviewed step",
 ]
 next_action = [
   "Add logging around the EFI_DARWIN_BOOT_REQUEST build, the ADT parse and the Mach-O verification to find the last step before the black screen",
   "Read the V41 read-only probe output for TLMM pins 101/179/95 and decide between a hardcoded mapping and a page-table change",
   "Flash the V68 FD (c7cafaa6) with payload 7ac7776f, confirm UniXNUDxe direct-start reaches the UniXNU menu, then re-record the device evidence.",
+  "Rebuild the Route A payload with proven-loader/build-payload.sh once the kernel exists, confirm the rebuilt ADT matches out/proven-route/adt-fix-20261205/phone.adt, then run the QEMU gate before any 9008 write",
+  "Record the phone's real ECID with --unique-chip-id on the next 9008 session so the ADT stops carrying a synthetic identity",
+  "Validate the --smp ADT together with the AMP patch on the phone before flipping the default; until then cpu1..7 stay stopped",
+  "Add a freestanding inflate to bootmgr/menu.c and a compressed-slot flag to slot.py so the gzip -9 loader (6.79 MB) fits the 37.2 MiB slot, then adapt update_ios.sh to nx741j and review the boot_b write separately",
+  "Flush the NXLOG1 ring into pandora-log-extents from the kernel and add a --cycle mode to read-route-log.py so a boot produces one evidence directory without manual 9008 steps",
 ]
 evidence = [
   { kind = "source", reference = "proprietary-files.txt", result = "Firmware files and their stock backup sources" },
@@ -179,6 +202,10 @@ evidence = [
   { kind = "device", reference = "docs/STAGE2-CONFORMANCE.md", result = "UniXNU menu with the NX741J entry; ramdisk block device and FAT mount in the firmware log", command = "flash FD to rawdump LBA 4760360 (LUN0) and efisp loader, boot, capture the panel log", revision = "f2584c81ca5ddcf3c9e58a6d15b6866e85e11f85" },
   { kind = "device", reference = "docs/ANALYSIS-EFISP-VENDORBOOT.md", result = "PmicDxeLa assert pm_rpmh.c:659 and the TzDxeLA/ScmDxeCompat identity", command = "flash V39c FD, boot, capture the DXE log", revision = "f2584c81ca5ddcf3c9e58a6d15b6866e85e11f85" },
   { kind = "source", reference = "package/firmware-overlay/README.md", result = "Board DSC/FDF/APRIORI/DXE and drivers are applied by scripts/apply-firmware-overlay.py before ./unixnu build firmware" },
+  { kind = "source", reference = "proven-loader/tools/mkadt_nx741j.py", result = "A11-style ADT with the official /chosen, /cpus, /psci, /arm-io, /product and /buttons nodes; --smp and --unique-chip-id added 2026-12-05" },
+  { kind = "source", reference = "docs/ADT-2026-12-05.md", result = "Item-by-item audit of the built ADT against the official device-tree page, with the still-open items and their reasons" },
+  { kind = "source", reference = "docs/ROUTE-A-LOG-CAPTURE.md", result = "Maps the official log-capture stages onto Route A and documents read-route-log.py and the still-missing persistent log region" },
+  { kind = "source", reference = "docs/BOOTMGR-2026-12-05.md", result = "Boot menu port status: what builds, the 54.3 MB vs 37.2 MiB slot gate and the gzip -9 6.79 MB measurement" },
 ]
 
 # ---------------------------------------------------------------------------
@@ -188,7 +215,7 @@ evidence = [
 id = "cpu"
 status = "implemented"
 components = ["ArmCpu"]
-paths = ["dts/nx741j.dts", "board.toml", "configs/nx741j_defconfig", "patches/xnu/nx741j-cpu-idle.patch"]
+paths = ["dts/nx741j.dts", "board.toml", "configs/nx741j_defconfig", "patches/xnu/nx741j-cpu-idle.patch", "patches/xnu/0022-nx741j-8cpu.patch", "scripts/check-proven-route.py"]
 inputs = [
   "8 cores in two clusters: cluster0 cpu@0..500 (6 cores), cluster1 cpu@10000,10100 (2 cores)",
   "MIDR 0x51 / 0x002 (Qualcomm Oryon) on all cores, read from the running device",
@@ -210,6 +237,10 @@ findings = [
   "The stock DT has no CPU frequency table and no MIDR; both had to be read from the running Android system.",
   "L2 cache is per-core on cluster0 and shared through phandle 0x0e on cluster1.",
   "board.toml also selects ArmSmmu4K now: it is a kit, not an archive, and the storage archive compiles it in; this area is unchanged by that selection.",
+  "2026-12-06: board_config.h had MAX_CPUS 4 for ARM64_BOARD_CONFIG_BCM2837 while the ADT describes eight CPUs; release builds drop the assert, so cpu4..7 wrote past topology_info.cpus[]. patches/xnu/0022-nx741j-8cpu.patch raises it to 8 (MAX_CPU_CLUSTERS stays 1, matching data-a-live) and both git apply --check and a full baseline compile pass.",
+  "2026-12-06: the GIC description is GICv3 GICD 0x17000000/0x10000 and GICR 0x17080000/0x200000 (8 redistributors, stride 0x40000) relative to SOC_BASE 0x01000000, virtual timer PPI 27, timebase 19.2 MHz per CPU node; the static gate now also checks cpus=<n> against the ADT CPU count and rejects mixed SMP/E-P cluster types.",
+  "2026-12-06: the kernel matches E/P cluster types but has no scheduler patch and no Edge scheduler (CONFIG_SCHED_EDGE unset, zero sched_edge symbols in the shipped image), which is why a cluster-type ADT data-aborts before console init; the amplifier patch exists locally at /opt/work/gpu/UniXNU-sheng/patches/xnu/zzyf-sheng-amp.patch and is not in the series yet.",
+  "2026-12-06: ApplePMGR is prelinked and present in the running kernel, but sheng_pmgr_run (added by nx741j-pmgr-hook.patch) has zero occurrences there: the source tree is ahead of the shipped binary and only a relink after the prelink fix can close that gap.",
 ]
 completion = [
   "Every enabled CPU reaches its entry checkpoint and local timer interrupts fire on each CPU",
@@ -218,15 +249,20 @@ completion = [
 limits = [
   "The retention helper is built and linked, but PSCI state 0x4 and per-cluster residency have not been accepted or measured on the phone.",
   "CPU frequency scaling, thermal policy and long-idle power measurement are not implemented.",
+  "The eight-core description (--smp) has not been booted on the phone, and the E/P split cannot be used until the scheduler patch and CONFIG_SCHED_EDGE are in the kernel.",
 ]
 next_action = [
   "Once iOS reaches a usable state, sample the NX741J IDLE log for PSCI refusals, retention residency and WFI fallback on all eight CPUs",
+  "Fix the prelink 'External PC-relative encoding' failure, then rebuild so the shipped kernel carries MAX_CPUS 8 and sheng_pmgr_run",
+  "Vendor zzyf-sheng-amp.patch into the series and enable CONFIG_SCHED_EDGE, then boot the --amp ADT on the phone and check cpufreq busy ratios keep UI work on the P cluster",
 ]
 evidence = [
   { kind = "host", reference = "docs/STATUS-2026-11-22.md", result = "The final kernel links the PSCI retention helper; the phone acceptance remains pending", command = "strings -a kernel.macho | grep 'NX741J IDLE'", revision = "1eb7e6fb00ea816a014f8776943779d6d2fe3382" },
   { kind = "source", reference = "dts/nx741j.dts", result = "CPU topology, mpidr and capacity values for both clusters" },
   { kind = "source", reference = "board.toml", result = "hardware.cpu section with MIDR, frequencies and cache layout" },
   { kind = "source", reference = "docs/STEP6-PLATFORM.md", result = "STEP6-PLATFORM cpu: inputs from the compiled board DTS" },
+  { kind = "source", reference = "docs/CPU-MEMORY-2026-12-06.md", result = "Per-requirement CPU/memory audit against the official platform page, the MAX_CPUS defect and the AMP/SMMU gaps" },
+  { kind = "source", reference = "patches/xnu/0022-nx741j-8cpu.patch", result = "MAX_CPUS 8: git apply --check OK and a full baseline compile passes in the build tree. The patch is still untracked, so it cannot be cited with a commit revision yet; commit it before publishing the record" },
 ]
 
 # ---------------------------------------------------------------------------
@@ -260,6 +296,7 @@ findings = [
   "The FD is mapped at 0xFF300000 and the framebuffer region at 0xFC800000; both must not overlap the DXE heap.",
   "The board DTS is dts/nx741j.dts; the template copy dts/board.dts was dropped so every record path names the file the build actually compiles.",
   "board.toml also selects ArmSmmu4K now: it is a kit, not an archive, and the storage archive compiles it in; this area is unchanged by that selection.",
+  "2026-12-06: ArmSmmu4K is compiled in (17 symbols) but the ADT has no smmu node and no iommus reference, so nothing matches it and every DMA path stays identity-mapped; the per-device PA/IOVA, stream and context table required by the official platform page is still empty.",
 ]
 completion = [
   "All handoff regions are accounted for and the kernel memory map matches the reserved set",
@@ -267,14 +304,17 @@ completion = [
 ]
 limits = [
   "SMEM contents and the DTB extension are still missing, which blocks the RPMh driver in layer 2",
+  "No SMMU instance is described and the stock DT carries no iommu nodes, so the stream/context ownership table needs the arm-smmu stream IDs read from Android (adb is unauthorized)",
 ]
 next_action = [
   "Recover the SMEM image from a stock boot or construct it, then re-test the DXE chain",
+  "After adb is authorized, read the arm-smmu stream IDs from Android, add the smmu node plus per-device iommus references, and re-check that UFS/GPU DMA still works with translation on",
 ]
 evidence = [
   { kind = "source", reference = "docs/PORTING-RECORD.md", result = "Reserved region inventory and the layer 2 memory map notes" },
   { kind = "source", reference = "board.toml", result = "hardware.memory and hardware.reserved entries" },
   { kind = "source", reference = "docs/STEP6-PLATFORM.md", result = "STEP6-PLATFORM memory: inputs from the compiled board DTS" },
+  { kind = "source", reference = "docs/CPU-MEMORY-2026-12-06.md", result = "DMA consumer table, SMMU instance status and the reserved/SMEM inventory" },
 ]
 
 # ---------------------------------------------------------------------------
@@ -290,6 +330,8 @@ components = [
   "ArmSmmu4K",
 ]
 paths = [
+  "docs/UFS-AUDIT-2026-12-06.md",
+  "scripts/host/ufs-bench-9008.ps1",
   "board.toml",
   "docs/PORTING-RECORD.md",
   "docs/STORAGE-POLICY.md",
@@ -339,12 +381,27 @@ findings = [
   "ArmSmmu4K is bound for the storage path: build-storage-bringup.py compiles the kit with the board binding (package/storage-bringup/SmmuBind.c) into libShengUfs.a, the binding implements the boot_progress_poll() hook NativeUfs.o calls, and the first progress report builds the stage-1 tables through ArmSmmu4KBuild(). The kernel keeps a single definition of the hook.",
   "Envelope size decides the delivery path: the 17 GiB root dump needs 128 MiB of hashes (134,218,272-byte envelope), far beyond the 64 MiB payload, so the envelope has to be loaded from disk or the authenticated range narrowed.",
   "build-storage-bringup.py now compiles a real policy when build/verified-root holds an envelope: it generates Policy.c (395-byte owner key + envelope), builds Policy.o with the kernel compile record, folds it into libShengUfs.a and skips the empty anchors in Stubs.c. Built in the E: tree with an 8,320-byte image: the archive holds Policy.o and verified_root_key/policies/count are defined, with the key starting VROOTKEY.",
+  "2026-12-06 audit: the ShengUfs kit already has 16+16 slots, zero-copy PRDT and gIrqMode/gSpinUs with native_ufs_set_spin() exported, but no code calls the setter and no boot arg parses native-ufs-wait or native-ufs-spin-us, so every poll still falls through to IODelay(2); docs/UFS-AUDIT-2026-12-06.md records that gap against the official page.",
+  "2026-12-06 persistence evidence: the gated2 first boot wrote RoleUserMigration.plist (20H392, +14 min), two LaunchServices csstore files and logd state; after a forced EDL reset the 01:27 readback still contained all of them, so OS writes to the allocated Data area survive one hard reset (a two-boot matrix is still missing).",
+  "2026-12-06 transport baseline: Firehose writes at 258 MB/s and reads at 130-250 MB/s over the 39 fixed extents; scripts/host/ufs-bench-9008.ps1 now records 4 KiB/64 KiB/1 MiB read cases in bench.json with an explicit Firehose (not ShengUfs) label.",
+  "2026-12-06 device evidence: the bsd/dev bring-up is entered by the kernel (NXF breadcrumbs, SWEET UFS step 1..5), SMMU bypass returns 0 with S2CR 00000000 -> 00000001, host takeover returns 0 with UTRLRSR read back, and the first command never completes: no step 9, no NXF hook return. This replaces the earlier handover claim that the boot stops in IOFindBSDRoot before the driver.",
+  "2026-12-07 device evidence: a DME_GET probe reads all four M-PHY lane FSMs as 1 (HIBERN8) while HCS.UPMCRS reports PWR_LOCAL (HCS=0000081f), pwrmode=11, txgear=3, so UPMCRS cannot decide link wake. The GCC UFS PHY domain is already on (GDSCR=fa22f800, mem-PHY GDSCR=fa222800, bit31 set; AXI/TX0/RX0/UNIPRO/AUX branches enabled), so the earlier clock-gating hypothesis is disproved.",
+  "2026-12-07 device evidence: forcing DME_HIBERNATE_EXIT stalls before any completion, and every wait in the driver used delay(1). Replacing all poll gaps with a timer-free spin (ufs_poll_gap) makes the loops terminate: setconf now returns an error and bsd_init retries (NXS 7/8 <-> 8/8) instead of hanging, so the blocker is controller command completion, not the kernel timer.",
+  "2026-12-07 device evidence: the official NativeUfs component is compiled in and its personality matches, but adoptAndRead panics with 'no usable firmware list base=0' (NativeUfs.cpp:447) because this bootloader hands over with UTRLBA=0, so the data-a-live adopt diagnostic cannot be reused. Root mode (native-ufs-root=1 native-ufs-diagnostics=1) prints no report and no panic on device, so hostBringUp either is not reached or blocks; it needs step instrumentation before it can be compared with the bsd/dev path.",
+  "2026-12-07 device evidence (tg4): with the doorbell probe the controller accepted the request (UTRLDBR read back 1, then 0) but the request never executed: IS stayed 0 (no UTRCS) and the UTRD OCS kept the 0x0f sentinel across three retries. That rules out 'the doorbell write is lost' and points at the fetched descriptor or the DMA path.",
+  "2026-12-07 device evidence (tg5): replacing the descriptor cache maintenance with the official pattern (dc cvac / dc civac by virtual address, invalidate before reading OCS) changed nothing, so descriptor coherency is ruled out as the cause.",
+  "2026-12-07 source evidence (tg7): drivers/ShengUfs/SmmuTakeover.h records that on this firmware a TYPE=BYPASS S2CR reads back as FAULT and sCR0 writes are ignored; Linux's arm-smmu-qcom bypass quirk is the accepted workaround. bsd/dev/sweet_ufs.c previously wrote S2CR=0x1 and trusted the readback, and its 0x1000-byte SMMU mapping could not even reach the context-bank registers. tg7 rewrites it: last context bank with SCTLR=0, CBAR.TYPE=S1_TRANS_S2_BYPASS (0x10000), CBA2R=1 (VA64), stream mapped as S2CR TRANSLATE with CBNDX, every write verified. Built as image 5a92ffa2 and gated in QEMU; not yet run on the phone.",
+  "2026-12-07 host evidence (tg8): bsd_init retries vfs_mountroot forever, which scrolled the UFS verdict off the 168-line console between attempts. scripts/apply-nx741j-rootprobe-markers.py now also caps the loop at two attempts and panics with a one-line banner, so a single screenshot is enough to judge a run. Kernel 41279513, image ea8c68f1, QEMU gate green.",
+  "2026-12-07 incident: an earlier firmware write had put the iOS root locator (NXROOTP1) at the end of the userdata partition and overwritten the F2FS superblock at its start, so Android could not mount /data, the crash handler wrote bootonce-bootloader into misc, and ABL dropped to fastboot on every boot. Recovery required clearing misc, restoring the vbmeta_a that matches the flashed boot_a (7abfe2b1 -> f2e9ef88), and rebuilding userdata plus metadata together. Recorded in docs/INCIDENT-2026-12-07-android-fastboot-loop.md; writes to userdata are now forbidden.",
 ]
+
 completion = [
   "SCSI capacity, GPT and known blocks read correctly",
   "The configured volume mounts and launchd starts; writes survive reboot",
 ]
 limits = [
+  "No kernel-path performance baseline: the prelink failure blocks a kernel with native-ufs-bench, and there is no bootable Linux reader image for the official linux-ufsbench comparison.",
+  "Persistence has one hard-reset data point only; the multi-boot/multi-reset matrix and the AHB CLK_OFF gating checks are still missing.",
   "Host-verified on 2026-11-22: dynamic NXROOTP1, both real UUIDs, VerifiedRoot headers/hash objects, normal native-ufs-root=1 payload and the QEMU hand-off gate all build/run.",
   "The 8,445,677,568-byte root image and out/userdata-anchor.bin were installed through 9008 and read back. The old loader capture reached NativeUfs; APFS and launchd are still unobserved.",
   "The old p7 progress record targeted super LBA 20224 because gRawBase was zero. The source is fixed and a fail-closed single-sector restore helper is included. The repaired loader and final probe payload were written and read back; the checked super sector already matched the backup, so no write was needed.",
@@ -353,6 +410,9 @@ limits = [
   "No hardware observation yet for APFS volume selection, IOMedia root publication or launchd.",
 ]
 next_action = [
+  "Next 9008 session: read back gated3 to confirm 175 applications, then run scripts/host/ufs-bench-9008.ps1 for the transport baseline.",
+  "Fix the prelink external PC-relative encoding, add native-ufs-bench and wire native-ufs-spin-us, then measure the kernel path and compare with mainline Linux on the same LBAs.",
+  "Boot gated3 twice with a readback in between to close the persistence matrix, and document the AHB CLK_OFF branch check.",
   "Re-enter 9008 and run scripts/host/repair-super-progress-sector.ps1 to validate and restore only super LBA 20224.",
   "Write the repaired efisp-p7 loader and the final probe=12 payload, then read the progress, NXLOG and UFS snapshot records.",
   "Boot the final normal-root payload; verify both IOMedia, APFS root matching, launchd and the PMGR observation record.",
