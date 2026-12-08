@@ -15,7 +15,10 @@ param(
     [string]$Label = 'userdata',
     [int]$TimeoutSec = 300,
     [switch]$SkipSahara,
-    [switch]$SkipConfigure
+    [switch]$SkipConfigure,
+    # Larger Firehose payloads cut USB round trips per extent; the script falls
+    # back to 1 MiB when the devprg NAKs the requested size.
+    [int]$MaxPayloadBytes = 1048576
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,8 +69,17 @@ function Invoke-Tool([string]$File, [string[]]$Arguments, [string]$Tag, [int]$Li
     $errorText = if (Test-Path -LiteralPath $stderr) {
         Get-Content -LiteralPath $stderr -Raw -Encoding Default
     } else { '' }
+    # Start-Process -PassThru with redirected streams can leave ExitCode null
+    # even after a timed WaitForExit; refresh, then fall back to the success line.
+    try { $process.WaitForExit() } catch {}
+    try { $process.Refresh() } catch {}
+    $exitCode = $process.ExitCode
+    if ($null -eq $exitCode) {
+        $seen = if (Test-Path -LiteralPath $stdout) { Get-Content -LiteralPath $stdout -Raw -Encoding Default } else { '' }
+        $exitCode = if ($seen -match 'All Finished Successfully|Finished Successfully') { 0 } else { 1 }
+    }
     return [pscustomobject]@{
-        ExitCode = $process.ExitCode
+        ExitCode = $exitCode
         Output = $output
         Error = $errorText
     }
@@ -205,13 +217,25 @@ if (-not $SkipSahara) {
 
 if (-not $SkipConfigure) {
     $configureXml = Join-Path $Work 'configure.xml'
-    Set-Content -LiteralPath $configureXml -Encoding ASCII `
-        -Value '<?xml version="1.0" encoding="UTF-8" ?><data><configure MemoryName="ufs" Verbose="0" AlwaysValidate="0" MaxDigestTableSizeInBytes="8192" MaxPayloadSizeToTargetInBytes="1048576" ZlpAwareHost="1" SkipStorageInit="0" Oem="ZTE"/></data>'
+    $payloadArg = $MaxPayloadBytes
+    $buildConfigure = {
+        param([int]$Bytes)
+        '<?xml version="1.0" encoding="UTF-8" ?><data><configure MemoryName="ufs" Verbose="0" AlwaysValidate="0" MaxDigestTableSizeInBytes="8192" MaxPayloadSizeToTargetInBytes="{0}" ZlpAwareHost="1" SkipStorageInit="0" Oem="ZTE"/></data>' -f $Bytes
+    }
+    Set-Content -LiteralPath $configureXml -Encoding ASCII -Value (& $buildConfigure $payloadArg)
     $configure = Invoke-Tool (Join-Path $ToolDir 'qcedlcmdhelper.exe') `
         @('-p', $com, '-m', 'xml', '-f', $configureXml) 'configure' 60
     $configureText = $configure.Output + "`n" + $configure.Error
+    if ($configureText -notmatch 'ACK' -and $payloadArg -gt 1048576) {
+        Log ("configure NAK at {0} B payload; retrying at 1048576" -f $payloadArg)
+        $payloadArg = 1048576
+        Set-Content -LiteralPath $configureXml -Encoding ASCII -Value (& $buildConfigure $payloadArg)
+        $configure = Invoke-Tool (Join-Path $ToolDir 'qcedlcmdhelper.exe') `
+            @('-p', $com, '-m', 'xml', '-f', $configureXml) 'configure' 60
+        $configureText = $configure.Output + "`n" + $configure.Error
+    }
     if ($configureText -notmatch 'ACK') { Fail 'configure produced no ACK' }
-    Log 'configure: ZTE/UFS ACK'
+    Log ("configure: ZTE/UFS ACK, MaxPayloadSizeToTargetInBytes={0}" -f $payloadArg)
 }
 
 $target = [IO.File]::Open($OutImage, [IO.FileMode]::CreateNew,

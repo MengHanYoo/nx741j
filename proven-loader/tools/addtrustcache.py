@@ -61,6 +61,24 @@ def bundle(caches):
     return blob + b'\0' * (((head + 15) & ~15) - head) + body
 
 
+def fill_placeholder(node, name, value):
+    """Set memory-map NAME to VALUE, replacing a 16-byte ADT placeholder.
+
+    mkadt emits the three official placeholders (RAMDisk/PackedRAMDisk/TrustCache)
+    with the placeholder flag set. iBoot fills them in a normal boot; on this
+    route the tools do, so an existing placeholder is replaced rather than
+    treated as a conflict.
+    """
+    for i, (n, flags, v) in enumerate(node.props):
+        if n != name:
+            continue
+        if flags & 1:
+            node.props[i] = (name, 0, value)
+            return
+        raise AssertionError(f'ADT already has a real {name} range')
+    node.props.append((name, 0, value))
+
+
 def main():
     src, out, paths = sys.argv[1], sys.argv[2], sys.argv[3:]
     assert paths, 'no trust caches given'
@@ -86,8 +104,7 @@ def main():
     root, _ = adt.parse(p[adt_off:adt_off + adt_size])
     chosen = next(c for c in root.children if c.name == 'chosen')
     mmap = next(c for c in chosen.children if c.name == 'memory-map')
-    assert mmap.prop('TrustCache') is None, 'ADT already has a TrustCache range'
-    mmap.props.append(('TrustCache', 0, struct.pack('<2Q', tc_pa, len(blob))))
+    fill_placeholder(mmap, 'TrustCache', struct.pack('<2Q', tc_pa, len(blob)))
     adt_blob = adt.serialize(root)
 
     o = bytearray(SEG_TABLE + 32 * len(pieces))

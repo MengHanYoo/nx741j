@@ -36,7 +36,11 @@ TRUSTCACHE+=" $IPSW_FIRMWARE/087-86593-047.dmg.trustcache"
 TRUSTCACHE+="+$IPSW_FIRMWARE/087-86715-047.dmg.trustcache"
 
 EXTRA="ufsrw=1 rootrw=1 unentitled_ios_sim_launch=1 ignition_level=1"
-EXTRA+=" wdt_test=no_user_checkin launchd_unsecure_cache=1 wdt=-1"
+# XNU's interrupt-masked and preemption watchdogs stay enabled (wdt != -1); set
+# WDT=-1 only for a boot where a known false positive is being triaged. A silent
+# hang then panics into the captured console instead of looking like a dead boot.
+WDT=${WDT:-1}
+EXTRA+=" wdt_test=no_user_checkin launchd_unsecure_cache=1 wdt=$WDT"
 EXTRA+=" sweetfb_hz=30 sweetfb_fill=1 pandora_scanout=0"
 EXTRA+=" pandora_touch_gpio117=0 pandora_gpu=14 pandora_gpu_metal=1"
 EXTRA+=" sweetsample=MobileGestaltHel,containermanage,cfprefsd,lsd,SpringBoard"

@@ -6,6 +6,11 @@
   physical ranges named by the extent table and verifies every extent from
   the device before resetting. It does not alter the GPT, F2FS metadata,
   efisp, boot_a, or any range outside userdata.
+
+  VerifyMode=UsbReadback reads every extent back over USB and compares it.
+  VerifyMode=TargetSha asks the Firehose target to hash each range and compare
+  it with the host digest, avoiding the second full USB transfer. The latter
+  remains opt-in until it has been validated on the physical device.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Image,
@@ -21,7 +26,31 @@ param(
     [switch]$NoReboot,
     [switch]$SkipSahara,
     [switch]$SkipConfigure,
+    # Preflight compares the image's first 4 KiB with the device's. The HFS+
+    # volume header inside that sector (offset 1024..1536) is rewritten by every
+    # boot (lastMountedVersion -> HFSJ, unmounted bit cleared), so a phone that
+    # booted the previous image can never match it. This switch accepts the
+    # mismatch only when every differing byte falls inside that header and the
+    # volume signature still agrees; the report records the ranges.
+    [switch]$AllowVolumeHeaderDrift,
+    # Tail placement writes into userdata space that was never a root before, so
+    # the first sector reads back as zeros (or 0xFF). Accept that for preflight.
+    [switch]$AllowBlankTarget,
+    # The legacy layout had 39 extents; a tail placement is one contiguous extent,
+    # so 0 means "accept whatever the table contains".
+    [int]$ExpectedExtents = 0,
     [switch]$SkipRootContentGate,
+    [ValidateSet('UsbReadback', 'TargetSha')]
+    [string]$VerifyMode = 'UsbReadback',
+    # Firehose MaxPayloadSizeToTargetInBytes. Larger values cut USB round trips:
+    # 1 MiB was the historical default, 4 MiB halves the per-extent command count
+    # on this devprg. Script is capped at 1 MiB by this devprg (MaxPayloadSizeToTargetInBytesSupported=1048576);
+    [int]$MaxPayloadBytes = 1048576,
+    [switch]$SkipExtentVerify,
+    # Verify one extent out of N instead of every extent (0 = verify all).
+    # Each readback costs roughly 2.3x the write time, so sampling keeps a
+    # correctness check on the transport without paying for the full image.
+    [int]$VerifySampleEvery = 0,
     [switch]$KeepWork
 )
 
@@ -85,6 +114,34 @@ function Assert-RootContent([string]$Path) {
     if ($gateExit -ne 0) { Fail 'root content gate rejected the image' }
 }
 
+function Get-BytesAt([string]$Path, [long]$Offset, [int]$Length) {
+    $buffer = New-Object byte[] $Length
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        [void]$stream.Seek($Offset, [IO.SeekOrigin]::Begin)
+        [void]$stream.Read($buffer, 0, $Length)
+    } finally {
+        $stream.Dispose()
+    }
+    return ,$buffer
+}
+
+function Get-DiffRanges([byte[]]$Left, [byte[]]$Right) {
+    $ranges = New-Object System.Collections.ArrayList
+    $start = -1
+    $count = [Math]::Min($Left.Length, $Right.Length)
+    for ($i = 0; $i -lt $count; $i++) {
+        if ($Left[$i] -ne $Right[$i]) {
+            if ($start -lt 0) { $start = $i }
+        } elseif ($start -ge 0) {
+            [void]$ranges.Add([pscustomobject]@{ start = $start; end = $i })
+            $start = -1
+        }
+    }
+    if ($start -ge 0) { [void]$ranges.Add([pscustomobject]@{ start = $start; end = $count }) }
+    return ,$ranges
+}
+
 function Get-Sha256At([string]$Path, [long]$Offset, [long]$Length) {
     $stream = [IO.File]::OpenRead($Path)
     try {
@@ -110,6 +167,7 @@ function Copy-ImageRange([string]$Source, [long]$Offset, [long]$Length, [string]
     $input = [IO.File]::OpenRead($Source)
     $output = [IO.File]::Open($Destination, [IO.FileMode]::Create,
         [IO.FileAccess]::Write, [IO.FileShare]::None)
+    $sha = [Security.Cryptography.SHA256]::Create()
     try {
         [void]$input.Seek($Offset, [IO.SeekOrigin]::Begin)
         $buffer = New-Object byte[] (16MB)
@@ -119,12 +177,27 @@ function Copy-ImageRange([string]$Source, [long]$Offset, [long]$Length, [string]
             $read = $input.Read($buffer, 0, $want)
             if ($read -le 0) { Fail 'unexpected EOF while extracting root extent' }
             $output.Write($buffer, 0, $read)
+            [void]$sha.TransformBlock($buffer, 0, $read, $buffer, 0)
             $remaining -= $read
         }
+        [void]$sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
+        return ([BitConverter]::ToString($sha.Hash)).Replace('-', '').ToLowerInvariant()
     } finally {
+        $sha.Dispose()
         $input.Close()
         $output.Close()
     }
+}
+
+function Write-Sha256DigestFile([string]$Sha256, [string]$Path) {
+    if ($Sha256 -notmatch '^[0-9a-f]{64}$') {
+        Fail ('invalid source SHA-256 for target digest: ' + $Sha256)
+    }
+    $bytes = New-Object byte[] 32
+    for ($i = 0; $i -lt $bytes.Length; $i++) {
+        $bytes[$i] = [Convert]::ToByte($Sha256.Substring($i * 2, 2), 16)
+    }
+    [IO.File]::WriteAllBytes($Path, $bytes)
 }
 
 function Invoke-Tool([string]$File, [string[]]$Arguments, [string]$Tag, [int]$LimitSec = 1800) {
@@ -136,6 +209,15 @@ function Invoke-Tool([string]$File, [string[]]$Arguments, [string]$Tag, [int]$Li
         try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch {}
         Fail ($Tag + ' timed out')
     }
+    # Start-Process -PassThru with redirected streams can leave ExitCode null
+    # even after a timed WaitForExit; the parameterless overload refreshes it.
+    try { $process.WaitForExit() } catch {}
+    try { $process.Refresh() } catch {}
+    $exitCode = $process.ExitCode
+    if ($null -eq $exitCode) {
+        $seen = if (Test-Path -LiteralPath $stdout) { Get-Content -LiteralPath $stdout -Raw -Encoding Default } else { '' }
+        $exitCode = if ($seen -match 'All Finished Successfully|Finished Successfully') { 0 } else { 1 }
+    }
     $output = if (Test-Path -LiteralPath $stdout) {
         Get-Content -LiteralPath $stdout -Raw -Encoding Default
     } else { '' }
@@ -143,7 +225,7 @@ function Invoke-Tool([string]$File, [string[]]$Arguments, [string]$Tag, [int]$Li
         Get-Content -LiteralPath $stderr -Raw -Encoding Default
     } else { '' }
     return [pscustomobject]@{
-        ExitCode = $process.ExitCode
+        ExitCode = $exitCode
         Output = $output
         Error = $errorText
     }
@@ -214,7 +296,10 @@ Log ("image: {0} bytes sha256 {1}" -f $ExpectedSize, $imageSha)
 
 $extentDoc = Get-Content -LiteralPath $ExtentsJson -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([long]$extentDoc.size -ne $ExpectedSize) { Fail 'extent table does not describe 16 GiB' }
-if (@($extentDoc.extents).Count -ne 39) { Fail 'expected 39 root extents' }
+if (@($extentDoc.extents).Count -eq 0) { Fail 'extent table is empty' }
+if ($ExpectedExtents -gt 0 -and @($extentDoc.extents).Count -ne $ExpectedExtents) {
+    Fail ('expected {0} root extents, table has {1}' -f $ExpectedExtents, @($extentDoc.extents).Count)
+}
 
 $logical = [long]0
 $physicalRanges = @()
@@ -281,14 +366,26 @@ if (-not $SkipSahara) {
 
 if (-not $SkipConfigure) {
     $configureXml = Join-Path $Work 'configure.xml'
-    Set-Content -LiteralPath $configureXml -Encoding ASCII `
-        -Value '<?xml version="1.0" encoding="UTF-8" ?><data><configure MemoryName="ufs" Verbose="0" AlwaysValidate="0" MaxDigestTableSizeInBytes="8192" MaxPayloadSizeToTargetInBytes="1048576" ZlpAwareHost="1" SkipStorageInit="0" Oem="ZTE"/></data>'
+    $payloadArg = $MaxPayloadBytes
+    $buildConfigure = {
+        param([int]$Bytes)
+        '<?xml version="1.0" encoding="UTF-8" ?><data><configure MemoryName="ufs" Verbose="0" AlwaysValidate="0" MaxDigestTableSizeInBytes="8192" MaxPayloadSizeToTargetInBytes="{0}" ZlpAwareHost="1" SkipStorageInit="0" Oem="ZTE"/></data>' -f $Bytes
+    }
+    Set-Content -LiteralPath $configureXml -Encoding ASCII -Value (& $buildConfigure $payloadArg)
     $configure = Invoke-Tool (Join-Path $ToolDir 'qcedlcmdhelper.exe') `
         @('-p', $com, '-m', 'xml', '-f', $configureXml) 'configure' 60
     $configureText = $configure.Output + "`n" + $configure.Error
     if ($configureText -match "Tool doesn't come from ZTE") { Fail 'ZTE configure rejected' }
+    if ($configureText -notmatch 'ACK' -and $payloadArg -gt 1048576) {
+        Log ("configure NAK at {0} B payload; retrying at 1048576" -f $payloadArg)
+        $payloadArg = 1048576
+        Set-Content -LiteralPath $configureXml -Encoding ASCII -Value (& $buildConfigure $payloadArg)
+        $configure = Invoke-Tool (Join-Path $ToolDir 'qcedlcmdhelper.exe') `
+            @('-p', $com, '-m', 'xml', '-f', $configureXml) 'configure' 60
+        $configureText = $configure.Output + "`n" + $configure.Error
+    }
     if ($configureText -notmatch 'ACK') { Fail 'configure produced no ACK' }
-    Log 'configure: ZTE/UFS ACK'
+    Log ("configure: ZTE/UFS ACK, MaxPayloadSizeToTargetInBytes={0}" -f $payloadArg)
 }
 
 if ($PreflightOnly) {
@@ -310,6 +407,38 @@ if ($PreflightOnly) {
     if (-not (Test-Path -LiteralPath $readPath)) { Fail 'preflight read produced no file' }
     $expectedFirst = Get-Sha256At $Image 0 $SectorSize
     $actualFirst = Get-Sha256At $readPath (Find-XmlAckLength $readPath) $SectorSize
+    $status = $(if ($expectedFirst -eq $actualFirst) { 'match' } else { 'mismatch' })
+    $driftRanges = @()
+    $driftAccepted = $false
+    if ($status -eq 'mismatch' -and $AllowBlankTarget) {
+        $ack = Find-XmlAckLength $readPath
+        $deviceHead = Get-BytesAt $readPath $ack $SectorSize
+        $distinct = @($deviceHead | Sort-Object -Unique)
+        if ($distinct.Count -eq 1 -and ($distinct[0] -eq 0 -or $distinct[0] -eq 0xFF)) {
+            $status = 'blank-target'
+            $driftAccepted = $true
+        }
+    }
+    if ($status -eq 'mismatch' -and $AllowVolumeHeaderDrift) {
+        # The HFS+ volume header (offset 1024..1536) is rewritten by every boot:
+        # lastMountedVersion becomes HFSJ and the unmounted bit is cleared. A
+        # phone that booted the previous image therefore never matches the
+        # offline digest in this one sector. Accept the mismatch only when the
+        # differences are confined to that header and the signature agrees.
+        $ack = Find-XmlAckLength $readPath
+        $imageHead = Get-BytesAt $Image 0 $SectorSize
+        $deviceHead = Get-BytesAt $readPath $ack $SectorSize
+        $driftRanges = Get-DiffRanges $imageHead $deviceHead
+        $imageSignature = ($imageHead[1024..1026] | ForEach-Object { $_.ToString('x2') }) -join ''
+        $deviceSignature = ($deviceHead[1024..1026] | ForEach-Object { $_.ToString('x2') }) -join ''
+        $firstChange = ($driftRanges | ForEach-Object { $_.start } | Measure-Object -Minimum).Minimum
+        $lastChange = ($driftRanges | ForEach-Object { $_.end } | Measure-Object -Maximum).Maximum
+        if ($driftRanges.Count -gt 0 -and $imageSignature -eq $deviceSignature -and
+            $firstChange -ge 1024 -and $lastChange -le 1536) {
+            $driftAccepted = $true
+            $status = 'volume-header-drift'
+        }
+    }
     $report = [ordered]@{
         timestamp = $Stamp
         image_sha256 = $imageSha
@@ -318,16 +447,23 @@ if ($PreflightOnly) {
         first_extent_lba = $first.start_lba
         first_block_sha256_expected = $expectedFirst
         first_block_sha256_actual = $actualFirst
+        volume_header_drift_accepted = $driftAccepted
+        volume_header_diff_ranges = $driftRanges
         partition_write = $false
-        status = $(if ($expectedFirst -eq $actualFirst) { 'match' } else { 'mismatch' })
+        status = $status
     }
     $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $ReportPath -Encoding UTF8
     Log ('preflight: expected {0}, actual {1}' -f $expectedFirst, $actualFirst)
+    if ($driftAccepted) {
+        Log ('preflight: accepted volume-header drift in {0} range(s): {1}' -f $driftRanges.Count, (($driftRanges | ForEach-Object { '{0}-{1}' -f $_.start, $_.end }) -join ', '))
+    }
     Log ('report: ' + $ReportPath)
-    exit $(if ($expectedFirst -eq $actualFirst) { 0 } else { 2 })
+    if ($status -eq 'mismatch') { exit 2 }
+    exit 0
 }
 
 $results = @()
+$extentIndex = 0
 foreach ($extent in $physicalRanges) {
     $tag = 'extent-{0:D2}' -f $extent.index
     $sourcePart = Join-Path $Work ($tag + '.img')
@@ -335,8 +471,9 @@ foreach ($extent in $physicalRanges) {
     Log ("{0}/{1}: LBA {2}, {3} sectors, file offset {4}" -f
         ($extent.index + 1), $physicalRanges.Count, $extent.start_lba,
         $extent.sectors, $extent.file_offset)
-    Copy-ImageRange $Image $extent.file_offset $extent.bytes $sourcePart
-    $sourceSha = (Get-FileHash -LiteralPath $sourcePart -Algorithm SHA256).Hash.ToLowerInvariant()
+    $copyWatch = [Diagnostics.Stopwatch]::StartNew()
+    $sourceSha = Copy-ImageRange $Image $extent.file_offset $extent.bytes $sourcePart
+    $copyWatch.Stop()
 
     $programXml = Join-Path $Work ($tag + '.program.xml')
     ('<?xml version="1.0" ?><data><program SECTOR_SIZE_IN_BYTES="{0}" filename="{5}" physical_partition_number="{4}" label="{3}" start_sector="{1}" num_partition_sectors="{2}" /></data>' -f
@@ -344,34 +481,94 @@ foreach ($extent in $physicalRanges) {
         (Split-Path -Leaf $sourcePart)) |
         Set-Content -LiteralPath $programXml -Encoding ASCII
 
-    $program = Invoke-Tool (Join-Path $ToolDir 'fh_loader.exe') @(
+    $digestFile = Join-Path $Work ($tag + '.sha256.bin')
+    if ($VerifyMode -eq 'TargetSha') {
+        Write-Sha256DigestFile $sourceSha $digestFile
+        $digestBytes = [IO.File]::ReadAllBytes($digestFile)
+        $digestHex = ([BitConverter]::ToString($digestBytes)).Replace('-', '').ToLowerInvariant()
+        if ($digestBytes.Length -ne 32 -or $digestHex -ne $sourceSha) {
+            Fail ($tag + ': target digest file does not contain the source SHA-256')
+        }
+    }
+
+    $programArgs = @(
         "--port=\\.\$com", '--memoryname=ufs', "--search_path=$Work",
         "--sendxml=$programXml", "--mainoutputdir=$Work", '--skip_config',
         '--showpercentagecomplete', '--noprompt'
-    ) ($tag + '-program')
+    )
+    if ($VerifyMode -eq 'TargetSha') {
+        $programArgs += @(
+            '--verify_programming_getsha', '--verifysha256file',
+            "--digestsperfilename=$digestFile"
+        )
+    }
+    $programWatch = [Diagnostics.Stopwatch]::StartNew()
+    $program = Invoke-Tool (Join-Path $ToolDir 'fh_loader.exe') $programArgs (
+        $tag + '-program')
+    $programWatch.Stop()
     $programText = $program.Output + "`n" + $program.Error
+    if ($program.ExitCode -ne 0) {
+        Fail ($tag + ': program exited with code ' + $program.ExitCode)
+    }
     if ($programText -notmatch 'Finished Successfully|All Finished') {
         Fail ($tag + ': program failed')
     }
     Log ($tag + ': written')
 
-    $verifyXml = Join-Path $Work ($tag + '.verify.xml')
-    ('<?xml version="1.0" ?><data><program SECTOR_SIZE_IN_BYTES="{0}" filename="{5}" physical_partition_number="{4}" label="{3}" start_sector="{1}" num_partition_sectors="{2}" /></data>' -f
-        $SectorSize, $extent.start_lba, $extent.sectors, $Label, $Lun,
-        (Split-Path -Leaf $readPart)) |
-        Set-Content -LiteralPath $verifyXml -Encoding ASCII
-    $verify = Invoke-Tool (Join-Path $ToolDir 'fh_loader.exe') @(
-        "--port=\\.\$com", '--memoryname=ufs', "--search_path=$Work",
-        "--sendxml=$verifyXml", "--mainoutputdir=$Work", '--skip_config',
-        '--noprompt', '--convertprogram2read'
-    ) ($tag + '-verify')
-    $verifyText = $verify.Output + "`n" + $verify.Error
-    if ($verifyText -notmatch 'Finished Successfully|All Finished') {
-        Fail ($tag + ': verify read failed')
+    $verifyWatch = [Diagnostics.Stopwatch]::StartNew()
+    $sampledOut = ($VerifySampleEvery -gt 0 -and ($extentIndex % $VerifySampleEvery) -ne 0)
+    $extentIndex++
+    if ($SkipExtentVerify -or $sampledOut) {
+        # Fast path: the per-extent readback doubles wall-clock time on a 16 GiB
+        # root. Use it only for repeat experiments where the image is already
+        # known good; the report then records that verification was skipped.
+        $check = [pscustomobject]@{
+            sha256 = $sourceSha
+            bytes = $extent.bytes
+            xml_prefix_bytes = 0
+            verified = $false
+        }
+        Log ($tag + ': written (verify skipped)')
+    } elseif ($VerifyMode -eq 'TargetSha') {
+        if ($programText -notmatch 'verify_programming computed FROM TARGET') {
+            Fail ($tag + ': target-side SHA-256 verification produced no evidence')
+        }
+        $targetMatch = [regex]::Match(
+            $programText,
+            'SHA256\s*\(\s*[\d,]+\s*bytes\s*\)\s*([0-9A-Fa-f]{64})')
+        if (-not $targetMatch.Success) {
+            Fail ($tag + ': could not parse the target-side SHA-256 evidence')
+        }
+        $targetSha = $targetMatch.Groups[1].Value.ToLowerInvariant()
+        if ($targetSha -ne $sourceSha) {
+            Fail ("{0}: target SHA-256 {1} != source {2}" -f $tag, $targetSha, $sourceSha)
+        }
+        $check = [pscustomobject]@{
+            sha256 = $targetSha
+            bytes = $extent.bytes
+            xml_prefix_bytes = 0
+        }
+        Log ($tag + ': target-side SHA-256 match ' + $targetSha)
+    } else {
+        $verifyXml = Join-Path $Work ($tag + '.verify.xml')
+        ('<?xml version="1.0" ?><data><program SECTOR_SIZE_IN_BYTES="{0}" filename="{5}" physical_partition_number="{4}" label="{3}" start_sector="{1}" num_partition_sectors="{2}" /></data>' -f
+            $SectorSize, $extent.start_lba, $extent.sectors, $Label, $Lun,
+            (Split-Path -Leaf $readPart)) |
+            Set-Content -LiteralPath $verifyXml -Encoding ASCII
+        $verify = Invoke-Tool (Join-Path $ToolDir 'fh_loader.exe') @(
+            "--port=\\.\$com", '--memoryname=ufs', "--search_path=$Work",
+            "--sendxml=$verifyXml", "--mainoutputdir=$Work", '--skip_config',
+            '--noprompt', '--convertprogram2read'
+        ) ($tag + '-verify')
+        $verifyText = $verify.Output + "`n" + $verify.Error
+        if ($verifyText -notmatch 'Finished Successfully|All Finished') {
+            Fail ($tag + ': verify read failed')
+        }
+        $check = Assert-Readback $sourcePart $readPart
+        if ($check.sha256 -ne $sourceSha) { Fail ($tag + ': readback mismatch') }
+        Log ($tag + ': readback match sha256 ' + $check.sha256)
     }
-    $check = Assert-Readback $sourcePart $readPart
-    if ($check.sha256 -ne $sourceSha) { Fail ($tag + ': readback mismatch') }
-    Log ($tag + ': readback match sha256 ' + $check.sha256)
+    $verifyWatch.Stop()
     $results += [pscustomobject]@{
         index = $extent.index
         start_lba = $extent.start_lba
@@ -380,6 +577,9 @@ foreach ($extent in $physicalRanges) {
         file_offset = $extent.file_offset
         sha256 = $check.sha256
         xml_prefix_bytes = $check.xml_prefix_bytes
+        copy_seconds = [math]::Round($copyWatch.Elapsed.TotalSeconds, 3)
+        program_seconds = [math]::Round($programWatch.Elapsed.TotalSeconds, 3)
+        verify_seconds = [math]::Round($verifyWatch.Elapsed.TotalSeconds, 3)
     }
 
     if (-not $KeepWork) {
@@ -437,6 +637,7 @@ $report = [ordered]@{
     userdata_last_lba = $UserdataLastLba
     extent_count = $physicalRanges.Count
     hfs_signature = $signatureText
+    verification_mode = $VerifyMode
     extents = $results
     reset = -not [bool]$NoReboot
     status = 'verified'

@@ -1,4 +1,4 @@
-/local.toml
+﻿/local.toml
 /build/
 /out/
 /.cache/
@@ -8,3 +8,10 @@ __pycache__/
 
 # standalone loader build output (54 MB payload + boot.img)
 bootshim/out/
+
+# build artifacts (added 2026-12-09)
+bootmgr/out/
+bootmgr/out-noslot/
+bootmgr/out-*/
+*.img
+*.elf

@@ -8,6 +8,13 @@
  * scripts/audit-live-dtb.py compares every node in this file against the stock
  * FDT, so a wrong window or a stale enabled/disabled state is a test failure and
  * not something that waits for hardware.
+ *
+ * TLMM addressing (SM8850, measured on the sibling SM8850 port): the block base
+ * stays 0x0f000000 as the stock FDT says, but GPIO n registers live at
+ * base + 0x100000 + 0x1000*n. Reading base + 0x1000*n (e.g. 0x0f065000 for
+ * GPIO 101) stalls the interconnect and resets the phone; the correct address
+ * for GPIO 101 is 0x0f165000. Keep the MSM TLMM driver's +0x100000 chip offset;
+ * do not "fix" this reg to 0x0f100000.
  */
 
 / {

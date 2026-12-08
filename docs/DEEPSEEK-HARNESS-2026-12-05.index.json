@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "snapshot_date": "2026-12-05",
+  "timezone": "Asia/Shanghai",
+  "repository": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j",
+  "branch": "main",
+  "head_at_snapshot": "f2a282e",
+  "github_target": {
+    "remote": "private",
+    "url": "git@github.com:MengHanYoo/nx741j.git",
+    "branch": "unixnu-nx741j"
+  },
+  "authoritative_documents": {
+    "tasks_zh": "docs/TASKS-AND-ISSUES.zh-CN.md",
+    "tasks_en": "docs/TASKS-AND-ISSUES.md",
+    "migration_zh": "docs/APP-MIGRATION-2026-12-05.zh-CN.md",
+    "migration_en": "docs/APP-MIGRATION-2026-12-05.md",
+    "routes_zh": "docs/BOOT-ROUTES.zh-CN.md",
+    "routes_en": "docs/BOOT-ROUTES.md",
+    "wsl_qemu": "docs/WSL2-REBUILD-QEMU-2026-12-05.md",
+    "transfer_performance_zh": "docs/DEVICE-TRANSFER-PERFORMANCE.zh-CN.md",
+    "transfer_performance_en": "docs/DEVICE-TRANSFER-PERFORMANCE.md",
+    "handoff_zh": "docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.zh-CN.md",
+    "handoff_en": "docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.md",
+    "archive_inventory": "docs/ARCHIVE-INVENTORY-2026-12-05.json",
+    "archive_index_zh": "docs/ARCHIVE-INDEX-2026-12-05.zh-CN.md",
+    "archive_index_en": "docs/ARCHIVE-INDEX-2026-12-05.md"
+  },
+  "status": {
+    "active_stage_coverage_percent": 92,
+    "coverage_note": "Engineering coverage excluding frozen step 7. The 92% is a weighted estimate over the remaining work, not the unweighted mean of the stage table (about 97.9%); the two figures must not be derived from each other. It is not a claim that every driver is production-ready.",
+    "proven_route": "ABL -> boot_a Image -> SWEETXNU -> XNU -> HFSX ufsroot0",
+    "visible_ios_confirmed": true,
+    "current_device_state_verified": false,
+    "current_focus": "NX-021 first-boot migration verification for the 32 staged system apps",
+    "current_focus_is_verified_complete": false
+  },
+  "hard_constraints": [
+    "Do not modify boot_a, efisp, or GPT for the current private/var migration problem.",
+    "The data-a-live-compatible Route A operation is RAM-only fastboot boot; never flash or erase boot in that procedure.",
+    "Do not mix Route A and Route B diagnostics.",
+    "Do not treat the successful 39-extent write as proof that app migration completed.",
+    "Do not change TargetSha to the default 9008 verifier before a real-device 39-extent run passes.",
+    "Do not enable SystemAppMigratorIgnoreAppsNotInTrustCache to hide a trust-cache failure.",
+    "Step 7 (USB, Wi-Fi, audio, baseband, camera, back display) remains frozen.",
+    "Do not repair the real-ADT QEMU smoke unless the owner explicitly resumes it.",
+    "Build, compile, transfer, and QEMU run locally; DeepSeek Harness is an orchestration and reasoning client.",
+    "Do not auto-commit. The repository AGENTS.md requires an explicit user commit request.",
+    "Keep large images, IPSWs, full reports, and build products out of Git."
+  ],
+  "routes": {
+    "route_a": {
+      "status": "proven and active",
+      "chain": "ABL -> boot_a Image -> SWEETXNU -> XNU -> HFSX ufsroot0",
+      "switch_command": "bash scripts/switch-route.sh route-a",
+      "ram_only_command": "powershell -NoProfile -ExecutionPolicy Bypass -File E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\fastboot-boot-proven.ps1",
+      "safe_boundary": "Extent-only root writes do not touch boot_a, efisp, or GPT."
+    },
+    "route_b": {
+      "status": "blocked, paused by owner",
+      "chain": "efisp -> rawdump -> Mu UEFI -> UniXNUDxe -> DarwinBoot",
+      "switch_command": "bash scripts/switch-route.sh route-b",
+      "blocker": "SmemStubDxe: no handles to connect; msbootpolicy.efi; Image not found",
+      "resume_rule": "Fix Mu handle/protocol initialization first; do not combine with boot_a experiments."
+    }
+  },
+  "tasks": [
+    {"id": "NX-001", "status": "DONE", "summary": "Restore Android after iOS experiments"},
+    {"id": "NX-002", "status": "DONE", "summary": "Restore stock efisp"},
+    {"id": "NX-003", "status": "DONE", "summary": "Build original-IPSW HFSX root and fixed extents"},
+    {"id": "NX-004", "status": "DONE", "summary": "Integrate proven loader source"},
+    {"id": "NX-005", "status": "DONE", "summary": "Implement RAM-only fastboot boot path"},
+    {"id": "NX-006", "status": "DONE", "summary": "Implement static boot/root/extent gate"},
+    {"id": "NX-007", "status": "DONE_WITH_MODEL_LIMIT", "summary": "Reach XNU through QEMU loader gate"},
+    {"id": "NX-008", "status": "DONE", "summary": "Mount HFSX on the real device"},
+    {"id": "NX-009", "status": "DONE", "summary": "Prove launchd and core userspace execution"},
+    {"id": "NX-010", "status": "DONE", "summary": "Restore GPU userspace components"},
+    {"id": "NX-011", "status": "DONE", "summary": "Confirm a visible iOS state"},
+    {"id": "NX-012", "status": "BLOCKED_PAUSED", "summary": "Resume independent efisp/Mu route"},
+    {"id": "NX-013", "status": "BLOCKED_DEFERRED", "summary": "Repair real-ADT QEMU smoke GICR model gap"},
+    {"id": "NX-014", "status": "FROZEN", "summary": "USB, Wi-Fi, audio, baseband, camera, back display"},
+    {"id": "NX-015", "status": "FROZEN", "summary": "Persistent Data and performance work"},
+    {"id": "NX-016", "status": "OPEN_DEFERRED", "summary": "Thermal, sustained GPU, camera, battery policy"},
+    {"id": "NX-017", "status": "DONE", "summary": "Remove obsolete failed artifacts"},
+    {"id": "NX-018", "status": "DONE", "summary": "Track and switch both boot-route configurations"},
+    {"id": "NX-019", "status": "DONE_DEVICE_RUN_PENDING", "summary": "Restore WSL2 and rebuild Route A from original IPSW; the rebuilt 2026-12-05 boot 797e894d passed only the static and QEMU gates, so a real-device RAM-only boot is still required"},
+    {"id": "NX-020", "status": "DONE", "summary": "Fix vfs_mountroot -> calling setconf hang"},
+    {"id": "NX-021", "status": "DEVICE_WRITTEN_FIRST_BOOT_VERIFICATION_PENDING", "summary": "Restore the 32 staged built-in apps"},
+    {"id": "NX-022", "status": "CODE_COMPLETE_DEVICE_BENCHMARK_PENDING", "summary": "Accelerate 9008 and Android ADB transfer"},
+    {"id": "NX-023", "status": "DONE", "summary": "Create the self-contained DeepSeek Harness archive"}
+  ],
+  "artifacts": [
+    {
+      "purpose": "Current migration-gated root candidate",
+      "path": "E:\\default-workspace\\z80u-collect\\iosroot-artifacts\\iosroot-NX741J-20H392-migration-gated-20261205.img",
+      "bytes": 17179869184,
+      "sha256": "b5f97652fc0a631ead5e586adf6da9a8dbdebd5eeabb080bfd81df90f1765d61"
+    },
+    {
+      "purpose": "Fourth-revision 39-extent 9008 write report",
+      "path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\out\\proven-route\\root-extent-write-20261205-142422\\report.json",
+      "bytes": 17235,
+      "sha256": "bd85fb186bc66a04072fab1098b84c48eb2955fe7bb7da3ebd817502d8aab561",
+      "verified_fields": {
+        "status": "verified",
+        "extent_count": 39,
+        "hfs_signature": "HX",
+        "reset": true,
+        "nonempty_program_or_verify_error_files": 0
+      }
+    },
+    {
+      "purpose": "Pinned 39-extent table",
+      "path": "E:\\default-workspace\\z80u-collect\\_tmp\\nx741j-iosroot-extents-20261122.json",
+      "bytes": 1695,
+      "sha256": "2610b3d7a9ebbc1e6ff5adfe09445fa89db67918560e47654c7b4e127daf9544"
+    },
+    {
+      "purpose": "Pinned original IPSW",
+      "path": "E:\\default-workspace\\ipsw\\iPhone10,3,iPhone10,6_16.7.16_20H392_Restore (1).ipsw",
+      "sha256": "ece1194f7e233e9109c5790a8d23a4564a10a254e15ec5b09978a343265568fb"
+    },
+    {
+      "purpose": "Base root rebuilt from the original IPSW",
+      "path": "E:\\default-workspace\\z80u-collect\\iosroot-artifacts\\iosroot-NX741J-20H392-base-20261205.img",
+      "sha256": "b2eaefb9f80937bdabdaa9ac3374817de3a47a2a2d4142137d6e9024a9a70307"
+    },
+    {
+      "purpose": "Patched root proven in the Route A bring-up",
+      "path": "E:\\default-workspace\\z80u-collect\\iosroot-artifacts\\iosroot-NX741J-20H392-proven-20261205.img",
+      "sha256": "ec2afaeb60e545c657417a138bb0ecfba06d6466ce3639b56d9a5432ad35ecf4"
+    },
+    {
+      "purpose": "Device-proven boot image (2026-11-23; the image fastboot-boot-proven.ps1 pins)",
+      "path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\out\\proven-route\\device-write-20261123-002700\\boot-a-proven.source.bin",
+      "bytes": 54329344,
+      "sha256": "1417864756da79f212856ef20debe855ced8cca6beec431d243d343f10624398"
+    },
+    {
+      "purpose": "Android restore boot_a",
+      "path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\out\\proven-route\\device-write-20261123-004523\\boot-a-proven.source.bin",
+      "bytes": 100663296,
+      "sha256": "3d988255d51fdaf7d6ae46fc3a36373d37e88bf52e8b437557d12b0148a90cf7"
+    },
+    {
+      "purpose": "2026-12-05 rebuilt Route A boot candidate (static and QEMU gates only; not yet booted on the device)",
+      "path": "E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\out\\proven-route\\rebuild-20261205\\loader-boot.img",
+      "bytes": 54329344,
+      "sha256": "797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c"
+    }
+  ],
+  "evidence_interpretation": {
+    "proved_by_fourth_write": [
+      "The source image hash matched the pinned migration-gated image.",
+      "All 39 fixed extents were programmed.",
+      "The report records status=verified and HFSX signature HX.",
+      "All 78 program/verify error streams (39 program and 39 verify) were empty, as were the four other error streams.",
+      "A reset was requested."
+    ],
+    "not_proved_by_fourth_write": [
+      "Datamigration consumed the migrate sentinel.",
+      "At least 32 apps were installed into Bundle/Application.",
+      "App data containers were created.",
+      "LaunchServices was rebuilt by lsd.",
+      "SpringBoard generated a new IconState.plist.",
+      "All expected app icons exist and launch."
+    ]
+  },
+  "first_boot_audit": {
+    "expected_minutes": "20-35",
+    "do_not_declare_failure_before_minutes": 40,
+    "historical_existing_launchservices_minutes": "2-5",
+    "historical_full_rebuild_minutes": "15-19",
+    "readback_command": "powershell -NoProfile -ExecutionPolicy Bypass -File E:\\default-workspace\\z80u-collect\\repos\\UniXNU-nx741j\\scripts\\host\\read-iosroot-extents-9008.ps1 -ExtentsJson E:\\default-workspace\\z80u-collect\\_tmp\\nx741j-iosroot-extents-20261122.json",
+    "audit_command": "wsl.exe -u root bash /mnt/e/default-workspace/z80u-collect/repos/UniXNU-nx741j/scripts/audit-firstboot-migration.sh READBACK_IMAGE",
+    "required_states": [
+      "private/var/datamigrator/migrate consumed or removed",
+      "private/var/containers/Bundle/Application contains at least 32 app results",
+      "private/var/mobile/Containers/Data/Application contains new or migrated containers",
+      "mobile_installation.log contains SystemAppMigrator installation records",
+      "RoleUserMigration.plist is regenerated",
+      "LaunchServices csstore is rebuilt",
+      "IconState.plist is regenerated by SpringBoard"
+    ]
+  },
+  "host": {
+    "cpu": "AMD Ryzen 9 5950X, 16 cores / 32 threads",
+    "physical_memory": "about 31.9 GiB",
+    "wsl_distribution": "Ubuntu",
+    "wsl_vcpu": 16,
+    "wsl_memory": "20 GB",
+    "wsl_swap": "8 GB",
+    "kernel_tree": "/opt/work/nx741j-build/UniXNU",
+    "uefi_tree": "/opt/work/uefi-sheng-main",
+    "toolchain": "/opt/unixnu-linux",
+    "environment_check": "wsl.exe -d Ubuntu -u root -- bash /mnt/e/default-workspace/z80u-collect/repos/UniXNU-nx741j/scripts/check-wsl-env.sh"
+  },
+  "build_and_qemu": {
+    "default_kernel_jobs": 16,
+    "qemu_fixture": "16G RAM, 8 cores / 16 threads",
+    "real_adt_overrides": ["QEMU_MEM", "QEMU_SMP", "JOBS", "SMOKE_JOBS"],
+    "route_a_static_gate": "QEMU reaches XNU and stops at the expected missing physical GICR model boundary.",
+    "do_not_fix_now": "real-ADT QEMU smoke"
+  },
+  "transfer_performance": {
+    "status": "scripts implemented; real-device benchmark pending",
+    "port9008_safe_default": "UsbReadback",
+    "port9008_fast_optional": "TargetSha",
+    "adb_write": "staged adb push plus 8-thread pinfile rawimport",
+    "adb_read": "stream by default; pull optional; mandatory whole-image SHA-256",
+    "historical_not_new": {
+      "adb_push_mb_s": 303,
+      "pinfile_rawimport_8_thread_mb_s": 1440,
+      "old_exec_in_pipe_mb_s": 55,
+      "sixteen_gib_total_seconds": 65.4
+    }
+  },
+  "open_questions": [
+    "Did the fourth image complete first-boot migration and LaunchServices rebuild on the device?",
+    "Are all 32 expected apps visible and launchable, or are further trust-cache/migration records needed?",
+    "Will all 39 extents pass TargetSha on a real 9008 run?",
+    "What are the current ADB read/write rates after Android is restored?",
+    "What is the device's current runtime state now that the last verified event was a reset into iOS?",
+    "Can Route B's Mu handle/protocol issue be fixed without destabilizing the proven boot_a route?",
+    "Has the 2026-12-05 rebuilt boot 797e894d ever been booted on the device? No such report exists yet; only the 2026-11-23 image 1417864756 is device-proven."
+  ],
+  "known_issues": [
+    "Route A is proven, but the current app migration outcome is not yet verified.",
+    "The real-ADT QEMU test has a non-product GICR model limitation and is deferred.",
+    "Route B stops before DarwinBoot with msbootpolicy/Image not found and zero handles.",
+    "The 9008 TargetSha fast path lacks a complete 39-extent real-device run.",
+    "The ADB fast path cannot be exercised while the phone is outside a usable Android environment.",
+    "The 2026-12-05 rebuilt boot (NX-019) has only passed the static and QEMU gates, so a real-device RAM-only boot is still required.",
+    "Historical DeepSeek logs reached NATIVE_UFS publication; the current evidence goes further into a visible iOS state, so do not regress the task to UFS bring-up."
+  ],
+  "resume_prompt_zh": "先完整阅读 docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.zh-CN.md、docs/TASKS-AND-ISSUES.zh-CN.md、docs/APP-MIGRATION-2026-12-05.zh-CN.md 和 docs/DEEPSEEK-HARNESS-2026-12-05.index.json。当前主线是 Route A 的 NX-021 首启迁移验收，不是重新修 UFS、boot_a、efisp 或 Route B。手机进入 9008 后只读回读 39 个固定 extent，先用 audit-firstboot-migration.sh 检查 sentinel、Bundle/Application、Data containers、mobile_installation.log、LaunchServices 与 IconState，再根据日志决定下一步。首启预留 20–35 分钟，40 分钟前不要判失败。不要修改 boot_a/efisp/GPT，不要启用 trust-cache 静默绕过，不要修复暂缓的 QEMU smoke，不要自动 commit。",
+  "generated_indexes": [
+    "docs/ARCHIVE-INVENTORY-2026-12-05.json",
+    "docs/ARCHIVE-INDEX-2026-12-05.zh-CN.md",
+    "docs/ARCHIVE-INDEX-2026-12-05.md"
+  ]
+}

@@ -27,6 +27,48 @@ bootloader -> boot_a shim loader
 在 DeepSeek Harness 中继续工作前，先读取
 [HANDOFF-2026-12-03.md](docs/HANDOFF-2026-12-03.md)。
 
+## 进度 — 2026-12-09
+
+整体 **6.95 / 7** 阶段。启动链已到 launchd：dyld 装载并通过校验、进入 `proc_init`；
+最后一个未通关的口子是**原厂根卷的逐页代码签名校验**。
+
+| # | 阶段 | 状态 | 依据 |
+|---|---|---|---|
+| 1 | UEFI | ✅ 完成 | ABL 进入 UniXNU |
+| 2 | 启动管理器 | ✅ 完成 | 菜单 → 加载器 → DarwinBoot |
+| 3 | 负载 payload | ✅ 完成 | ADT（`crypto-hash-method`、`lp-sip0/1`、`manifest-properties`）、TrustCache 占位、`kernel_args` |
+| 4 | DarwinBoot | ✅ 完成 | QEMU 门禁：`NXF: hook returned`、`NXF:2 started AppleCLCD` |
+| 5 | 内核入口 | ✅ 完成 | 安全扩展装载、AMFI 早期初始化、trust-cache 守卫 |
+| 6 | 存储 / 根卷挂载 | ✅ 完成 | HFSX 只读挂载，`AUTHERR=25 RO=1 OWNER=1` |
+| 7 | 用户态 | 🔶 进行中 | launchd + dyld 已装载校验、进入 `proc_init`，签名闸门已逐项放行 |
+
+尚未开始：显示（字符重影）、输入、GPU/Metal、USB 日志通道、网络/蓝牙/电源、基带；
+以及 `porting.toml` 的分节记录与 UFS 持久化/性能测量。
+
+### 已放行的代码签名闸门（均以 `cs_enforcement_disable=1` 为开关）
+
+| 闸门 | 文件 |
+|---|---|
+| AMFI exec 策略拒绝（`namespace 9 code 0x8`） | `bsd/kern/kern_exec.c`（`ip_mac_return`） |
+| 首次 exec 时 taskgated 上行调用不可用 | `bsd/kern/kern_exec.c` |
+| AMFI vnode 签名校验拒绝 | `security/mac_vfs.c` |
+| 无效代码页杀死 initproc（`namespace 3 subcode 0x2`） | `bsd/kern/kern_cs.c`（`cs_invalid_page`） |
+
+内建 AMFI 提供者（`bsd/kern/sweet_amfi.c` + `iokit/Kernel/arm/SweetEntitlements.cpp`，移植自参考移植）
+在 `EARLY_BOOT` 注册接口并优先于预链接的原版 AMFI；第二次 `amfi_interface_register()` 改为忽略而不再
+panic。原版 kext 无法从预链接中移除——排除它会失败于
+`Kernel target 0xfffffff005704150 has 0 native address candidates`。
+
+实时控制台邮箱（`osfmk/console/video_console.c`，4 KiB 环形缓冲、每 8192 字符落盘到 `rawdump`）
+把"只能拍照"变成了可直接经 9008 读到的 `PANIC: CS_KILLED initproc failed to start`。
+
+完整记录见 [SESSION-2026-12-09-userland-codesign.md](docs/SESSION-2026-12-09-userland-codesign.md)，
+内核 diff 见
+[patches/xnu/0037-nx741j-bringup-codesign-relaxations.patch](patches/xnu/0037-nx741j-bringup-codesign-relaxations.patch)。
+
+撰写时的设备状态：已恢复原厂 Android 并可正常启动（`boot_a` `3d988255d51fdaf7`、
+`vbmeta_a` `7abfe2b1bcccd562`、`misc` 全零）。最近构建的测试镜像：`61e13782c68ff2b2`。
+
 仓库默认是路线 A。两条路线的 board、defconfig 和 XNU patch series 可整体切换：
 
 ```sh

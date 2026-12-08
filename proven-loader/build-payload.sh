@@ -9,6 +9,10 @@
 #   TRUSTCACHE="a b"     raw/IM4P trust cache modules
 #   D22AP_ADT=...        real iPhone X product tree
 #   CPUS=8 RD=ufsroot0 DEBUG=0xc
+#   ADT_SMP=1            describe all eight cores as running (needs AMP patch + device evidence)
+#   ADT_AMP=1            E/P cluster types with per-cluster ids (needs the AMP patch; breaks this kernel without it)
+#   ADT_DARWINBOOT=1     emit the /chosen/memory-map placeholders the DarwinBoot handoff wants
+#   UNIQUE_CHIP_ID=0x..  real ECID in the ADT instead of the synthetic value
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -28,6 +32,15 @@ mkdir -p "$OUT"
 
 ADT_ARGS=(--root-extents "$ROOT_EXTENTS")
 [[ -z $FW_EXTENTS ]] || ADT_ARGS+=(--fw-extents "$FW_EXTENTS")
+# Persistent NXLOG region (patch 0129 layout): /chosen pandora-log-extents + pandora-log-blocks.
+[[ -z ${LOG_EXTENTS:-} ]] || ADT_ARGS+=(--log-extents "$LOG_EXTENTS")
+# Isolation switches for B-batch diagnosis.
+[[ -z ${ADT_NO_UFS:-} || ${ADT_NO_UFS} == 0 ]] || ADT_ARGS+=(--no-ufs)
+[[ -z ${ADT_SMMU:-} || ${ADT_SMMU} == 0 ]] || ADT_ARGS+=(--smmu)
+if [[ -n ${ADT_SMP:-} && ${ADT_SMP} != 0 ]]; then ADT_ARGS+=(--smp); fi
+if [[ -n ${ADT_AMP:-} && ${ADT_AMP} != 0 ]]; then ADT_ARGS+=(--amp); fi
+if [[ -n ${ADT_DARWINBOOT:-} && ${ADT_DARWINBOOT} != 0 ]]; then ADT_ARGS+=(--darwinboot); fi
+if [[ -n ${UNIQUE_CHIP_ID:-} ]]; then ADT_ARGS+=(--unique-chip-id "$UNIQUE_CHIP_ID"); fi
 
 D22AP_ADT="$D22AP_ADT" python3 "$HERE/tools/mkadt_nx741j.py" \
 	"$OUT/phone.adt" "${ADT_ARGS[@]}"

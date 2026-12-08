@@ -1,0 +1,25 @@
+diff --git a/osfmk/kern/debug.c b/osfmk/kern/debug.c
+--- a/osfmk/kern/debug.c
++++ b/osfmk/kern/debug.c
+@@ -1276,8 +1276,21 @@
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wformat-nonliteral"
+ 			extern void nxl_console_sync(void);
+ 			nxl_console_sync();
++			/*
++			 * UniXNU,NX741J: the RAM ring is the only copy of a panic on this board.
++			 * Hand it to the storage log writer through a weak symbol, so a kernel
++			 * without the log window still builds and boots.
++			 */
++			{
++				extern volatile unsigned char nxl_console_log[];
++				extern unsigned int nxl_console_len;
++				extern int nxl_log_flush(const void *, unsigned int) __attribute__((weak));
++				if (nxl_log_flush) {
++					(void)nxl_log_flush((const void *)nxl_console_log, nxl_console_len);
++				}
++			}
+ 			_doprnt(debugger_panic_str, debugger_panic_args, consdebug_putc, 0);
+ #pragma clang diagnostic pop
+ 		}
+ 		paniclog_append_noflush("\n");

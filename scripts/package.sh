@@ -151,8 +151,17 @@ kernel_args = None
 pay = out / 'payload/payload.json'
 if pay.is_file():
     kernel_args = json.loads(pay.read_text()).get('kernel_args')
+# Official verify gate: the XNU command line must stay below 1000 bytes.
+if kernel_args:
+    args_len = len(' '.join(kernel_args))
+    if args_len >= 1000:
+        sys.exit(f'kernel command line is {args_len} bytes (limit 1000)')
+    print(f'  kernel command line {args_len} bytes (<1000)')
+patch_list = out / 'xnu-patches.list'
+patches = patch_list.read_text().split() if patch_list.is_file() else []
 manifest = {'device': device, 'os_profile': profile, 'configuration': config,
-            'kernel_args': kernel_args, 'artifacts': entries}
+            'kernel_args': kernel_args, 'kernel_args_bytes': len(' '.join(kernel_args or [])),
+            'patches': patches, 'artifacts': entries}
 target = out / 'package.manifest.json'
 target.write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
 for item in entries:

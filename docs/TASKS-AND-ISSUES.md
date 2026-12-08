@@ -56,8 +56,12 @@ Status terms:
 | 8. Records, startup, recovery | about 95% | Source, hashes, reports and cleanup consolidated; visible iOS confirmed, capture optional |
 
 Approximate coverage for the active stages is **92%**, excluding the explicitly
-frozen stage 7. This percentage is engineering coverage, not a claim that all
-hardware works.
+frozen stage 7. The 92% is a weighted estimate over the remaining work (kernel,
+drivers and the root volume carry the bulk; NX-021 first-boot acceptance and
+NX-016 thermal/performance closeout make up the remainder). It is **not** the
+unweighted mean of the stage table, which computes to about 97.9%; the two
+figures use different definitions and must not be derived from each other. The
+percentage is engineering coverage, not a claim that all hardware works.
 
 ## Active work items
 
@@ -81,9 +85,11 @@ hardware works.
 | NX-016 | Thermal, sustained GPU, camera and battery policy | OPEN / deferred | Hardware-specific implementation incomplete | Requires real-device runtime evidence |
 | NX-017 | Remove failed boot, payload, QEMU and flash-work artifacts | DONE | Cleanup report `docs/CLEANUP-2026-12-01.md` | None |
 | NX-018 | Tracked board/config/XNU-series profiles for both routes | DONE | `configs/routes/route-a/`, `configs/routes/route-b/`, `scripts/switch-route.sh` | Switch back to route A before unrelated commits |
-| NX-019 | Restore WSL2 and rebuild Route A from the original IPSW | DONE | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`; boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` | Device runtime was subsequently proven |
+| NX-019 | Restore WSL2 and rebuild Route A from the original IPSW | DONE, DEVICE RUN PENDING | `docs/WSL2-REBUILD-QEMU-2026-12-05.md`; rebuilt boot SHA-256 `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c`, which so far passed only the static and QEMU gates | The 2026-12-05 rebuilt boot has not been booted on the device; the device-proven image is still the 2026-11-23 `1417864756da79f2…`. Close only after a RAM-only `fastboot boot` of the rebuilt image is recorded |
 | NX-020 | Fix the `vfs_mountroot -> calling setconf` hang | DONE | Mountroot was zeroed; the November postboot snapshot also had a zero-filled `/sbin/launchd`, causing process 1 `ENOEXEC`; the correct `ec2afaeb…` root was written through 39/39 extents, every readback matched, and the device cleared the process-1 panic; report `out/proven-route/root-extent-write-20261205-121828/report.json` | None |
-| NX-021 | Restore all staged built-in apps | WRITTEN / VISUAL CHECK OPEN | Root had 32 staged apps but no `Bundle/Application` or `Data/Application`; `RoleUserMigration.plist` suppressed migration and IconState held only six apps. Candidate SHA-256 `5c824af192420c87d1c1c2b88a61c98e18fccd0061a1188c79ec652fd9160cde` wrote 39/39 extents with readback match and reset. See `docs/APP-MIGRATION-2026-12-05.md` | Confirm the new icons appear and launch; inspect migration logs if not |
+| NX-021 | Restore all staged built-in apps | DEVICE WRITTEN, MIGRATION DID NOT RUN (logs); GATED2 STATIC-VALIDATED, WRITE PENDING | Fourth candidate `iosroot-NX741J-20H392-migration-gated-20261205.img`, SHA-256 `b5f97652fc0a631ead5e586adf6da9a8dbdebd5eeabb080bfd81df90f1765d61`, was written through 39 fixed extents. Report `out/proven-route/root-extent-write-20261205-142422/report.json` records `status=verified`, 39 extents, HFSX signature `HX`, and reset requested. The fix preserves matching 20H392 build state so `MIIsBuildUpgrade=false` and the migration sentinel is consulted, while removing rebuildable LaunchServices/IconState state. This proves the write only, not that migration completed. The 2026-12-06 readback `postboot-correct-hfs-20261205-125339.img` shows the boot took the erase-install branch (`MIIsBuildUpgrade: Did not find last build info`), with `Bundle/Application` missing, zero csstore files and a 1,536-byte `IconState.plist`, so neither migration nor the LaunchServices database build completed. The fifth candidate `iosroot-NX741J-20H392-gated2-20261206.img` (SHA-256 `068fd3bf2a35aaaf04c4b8d09254f031c5e3c7f81ddcb60b328f3a7d43d3679e`) keeps the GPU assets from the proven base and re-applies the migration gating; it passes fsck and `verify-proven-root.sh` and has not been written to the phone. | Read back the 39 extents after a 20-35 minute first-boot allowance (do not declare failure before 40 minutes), then audit the consumed sentinel, at least 32 installed app containers, `mobile_installation.log`, the rebuilt LaunchServices csstore, `IconState.plist`, and launch behavior. Do not edit `boot_a`, efisp, or GPT. |
+| NX-022 | Accelerate 9008 and Android ADB root-image transfer | CODE COMPLETE / REAL-DEVICE BENCHMARK PENDING | `scripts/host/write-iosroot-extents-9008.ps1` now supports strict `TargetSha` verification while retaining `UsbReadback` as the safe default. `scripts/write-iosroot-device.ps1` uses staged `adb push` plus 8-thread `pinfile rawimport`; `scripts/read-iosroot-device.ps1` supports stream/pull readback with mandatory whole-image SHA-256. Offline copy/hash and PowerShell parse gates pass. See `docs/DEVICE-TRANSFER-PERFORMANCE.md`. | Run the 39-extent `TargetSha` test on a real 9008 connection before changing the default. Benchmark the Android path only after Android is restored; historical same-device rates were about 303 MB/s push and 1,440 MB/s 8-thread import, not a new measurement. |
+| NX-023 | Create a self-contained DeepSeek Harness handoff archive | DONE | `docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.md`, `docs/DEEPSEEK-HARNESS-HANDOFF-2026-12-05.zh-CN.md`, `docs/DEEPSEEK-HARNESS-2026-12-05.index.json`, and the generated document/script inventory | Keep the snapshot aligned with this ledger; large images, IPSWs, and reports remain outside Git and are referenced by absolute path and SHA-256 |
 
 ## Known issues and constraints
 
@@ -156,6 +162,10 @@ the environment gate are authoritative.
 | Question | Current answer |
 |---|---|
 | Is the phone currently running iOS? | The user confirmed a visible iOS boot. The staged-app repair was then written and the device was reset into iOS; use a new readback for any later runtime claim. |
+| Did the fourth migration-gated write prove that all 32 staged apps were restored? | No. It proves 39/39 fixed extents were written and verified plus HFSX signature and reset. First-boot migration, LaunchServices rebuild, and app launch still require a device readback. |
+| How long should first boot be allowed before calling migration a failure? | Existing evidence is about 2-5 minutes with an existing LaunchServices database and about 15-19 minutes when rebuilding from scratch. For app migration plus containers and database rebuild, allow 20-35 minutes and investigate only after 40 minutes. |
+| Is `TargetSha` now the default 9008 verification? | No. It is implemented and offline-tested, but `UsbReadback` remains the default until all 39 extents pass `TargetSha` on the real device. |
+| Are the staged app executables trusted? | All 32 staged main executables matched the actual payload trust cache during the completed audit. If a future log says `NOT in the trust cache`, fix the trust chain rather than silently enabling `SystemAppMigratorIgnoreAppsNotInTrustCache`. |
 | Did launchd and SpringBoard run after the proven write? | Yes, proven from live HFSX logs. |
 | Does that prove a rendered lock screen? | No. It proves userspace execution; visible output after the GPU repair still needs capture. |
 | Is `iosroot-GOLDEN.img` a build input? | No. The route builds from the original-IPSW root. |
@@ -180,6 +190,8 @@ the environment gate are authoritative.
 | 2026-12-05 patched-root candidate | `ec2afaeb60e545c657417a138bb0ecfba06d6466ce3639b56d9a5432ad35ecf4` |
 | 2026-12-05 payload candidate | `78190204a5625ce3fe5f8489964fc1da29bf6b56226132721f9bc24daf36e5c4` |
 | 2026-12-05 boot candidate | `797e894d2931dfa14bf346d435a9acd6a2f10aabc5c6f03028add24e6927593c` |
+| 2026-12-05 migration-gated root image | `b5f97652fc0a631ead5e586adf6da9a8dbdebd5eeabb080bfd81df90f1765d61` |
+| 2026-12-05 fourth-extent write report | `BD85FB186BC66A04072FAB1098B84C48EB2955FE7BB7DA3EBD817502D8AAB561` |
 
 ## Evidence and operational documents
 
@@ -199,3 +211,8 @@ the environment gate are authoritative.
   WSL2 host state, original-IPSW rebuild, fixes, and QEMU evidence.
 - [APP-MIGRATION-2026-12-05.md](APP-MIGRATION-2026-12-05.md) - staged built-in
   app migration, Home Screen repair, and the verified 39-extent write.
+- [DEVICE-TRANSFER-PERFORMANCE.md](DEVICE-TRANSFER-PERFORMANCE.md) - high-throughput
+  9008 and ADB transfer paths, safety gates, and the real-device tests still due.
+- [DEEPSEEK-HARNESS-HANDOFF-2026-12-05.md](DEEPSEEK-HARNESS-HANDOFF-2026-12-05.md) -
+  self-contained continuation brief, commands, evidence, open questions, and
+  hard constraints.

@@ -29,6 +29,51 @@ The latest verified WSL2 build/QEMU run is documented in
 For a self-contained continuation point in DeepSeek Harness, read
 [HANDOFF-2026-12-03.md](docs/HANDOFF-2026-12-03.md).
 
+## Progress — 2026-12-09
+
+Overall **6.95 / 7** bring-up stages. The chain reaches launchd with dyld loaded and `proc_init`
+entered; the last open gate is per-page code-signature validation of the stock root filesystem.
+
+| # | Stage | State | Evidence |
+|---|---|---|---|
+| 1 | UEFI | done | ABL enters UniXNU |
+| 2 | Boot manager | done | menu → loader → DarwinBoot |
+| 3 | Payload | done | ADT (`crypto-hash-method`, `lp-sip0/1`, `manifest-properties`), TrustCache placeholder, `kernel_args` |
+| 4 | DarwinBoot | done | QEMU gate: `NXF: hook returned`, `NXF:2 started AppleCLCD` |
+| 5 | Kernel entry | done | security extensions load, AMFI early init, trust-cache guard |
+| 6 | Storage / root mount | done | HFSX mounted read-only, `AUTHERR=25 RO=1 OWNER=1` |
+| 7 | Userland | in progress | launchd + dyld loaded and validated, `proc_init` reached, signing gates relaxed |
+
+Still untouched: display (glyph doubling), input, GPU/Metal, USB log channel, network/BT/power,
+baseband; plus the `porting.toml` per-section records and UFS persistence/performance measurements.
+
+### Code-signing gates relaxed (all guarded by `cs_enforcement_disable=1`)
+
+| Gate | File |
+|---|---|
+| AMFI exec policy denial (`namespace 9 code 0x8`) | `bsd/kern/kern_exec.c` (`ip_mac_return`) |
+| taskgated upcall unavailable at the first exec | `bsd/kern/kern_exec.c` |
+| AMFI vnode signature denial | `security/mac_vfs.c` |
+| Invalid code page kills initproc (`namespace 3 subcode 0x2`) | `bsd/kern/kern_cs.c` (`cs_invalid_page`) |
+
+A built-in AMFI provider (`bsd/kern/sweet_amfi.c` + `iokit/Kernel/arm/SweetEntitlements.cpp`,
+ported from the reference port) registers the interface at `EARLY_BOOT` and wins over the prelinked
+original AMFI; a second `amfi_interface_register()` is ignored instead of panicking. The original
+kext cannot be dropped from the prelink — excluding it fails with
+`Kernel target 0xfffffff005704150 has 0 native address candidates`.
+
+The live console mailbox (`osfmk/console/video_console.c`, a 4 KiB ring flushed to `rawdump` every
+8192 characters) is what turned "screenshot only" into reading
+`PANIC: CS_KILLED initproc failed to start` straight over 9008.
+
+Full record: [SESSION-2026-12-09-userland-codesign.md](docs/SESSION-2026-12-09-userland-codesign.md)
+and the kernel diff
+[patches/xnu/0037-nx741j-bringup-codesign-relaxations.patch](patches/xnu/0037-nx741j-bringup-codesign-relaxations.patch).
+
+Device state at the time of writing: stock Android restored and booting (`boot_a`
+`3d988255d51fdaf7`, `vbmeta_a` `7abfe2b1bcccd562`, `misc` zeroed). Last test image built:
+`61e13782c68ff2b2`.
+
 Route A is the default. Switch the complete board/defconfig/XNU-patch profile
 explicitly:
 
