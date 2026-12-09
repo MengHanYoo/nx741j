@@ -1062,6 +1062,87 @@ index 91376bf..960480a 100644
  	if (fatal_failure_desc_len) {
  		// A fatal code signature validation failure occured, formulate a crash
  		// reason.
+diff --git a/security/mac_base.c b/security/mac_base.c
+index 982c6ed..622ab17 100644
+--- a/security/mac_base.c
++++ b/security/mac_base.c
+@@ -1,3 +1,5 @@
++#include <pexpert/pexpert.h>
++#include <libkern/libkern.h>
+ /*
+  * Copyright (c) 2007-2020 Apple Inc. All rights reserved.
+  *
+@@ -603,10 +605,70 @@ mac_policy_fixup_mmd_list(struct mac_module_data *new)
+ 	new->base_addr = new;
+ }
+ 
++
++/*
++ * NX741J bring-up: the prelinked AppleMobileFileIntegrity kext registers a MAC
++ * policy whose execve hook kills initproc ("dyld signature cannot be verified")
++ * because this device has no Apple CT policy.  With cs_enforcement_disable=1 the
++ * registration is accepted but the policy is not installed, so none of its hooks
++ * run.  The built-in provider (bsd/kern/sweet_amfi.c) still owns the AMFI
++ * interface, which is what the kernel consults for cs_flags.
++ */
++static int
++nx741j_contains(const char *hay, const char *needle)
++{
++	size_t nl = 0;
++	size_t i;
++
++	while (needle[nl] != '\0') {
++		nl++;
++	}
++	if (nl == 0) {
++		return 1;
++	}
++	for (i = 0; hay[i] != '\0'; i++) {
++		size_t j = 0;
++		while (j < nl && hay[i + j] == needle[j]) {
++			j++;
++		}
++		if (j == nl) {
++			return 1;
++		}
++	}
++	return 0;
++}
++
++static int
++nx741j_refuse_amfi_policy(const char *name)
++{
++	static int probed, disabled;
++
++	if (name == NULL) {
++		return 0;
++	}
++	if (!probed) {
++		PE_parse_boot_argn("cs_enforcement_disable", &disabled, sizeof(disabled));
++		probed = 1;
++	}
++	if (!disabled) {
++		return 0;
++	}
++	printf("NX741J: MAC policy register '%s'\n", name);
++	if (nx741j_contains(name, "FileIntegrity") || nx741j_contains(name, "AMFI") ||
++	    nx741j_contains(name, "amfi")) {
++		printf("NX741J: refusing MAC policy registration for %s (cs enforcement disabled)\n", name);
++		return 1;
++	}
++	return 0;
++}
+ int
+ mac_policy_register(struct mac_policy_conf *mpc, mac_policy_handle_t *handlep,
+     void *xd)
+ {
++
++	if (nx741j_refuse_amfi_policy(mpc->mpc_name)) {
++		return KERN_SUCCESS;
++	}
+ #if XNU_TARGET_OS_OSX
+ 	struct mac_policy_list_element *tmac_policy_list_element;
+ #endif
 diff --git a/bsd/kern/kern_cs.c b/bsd/kern/kern_cs.c
 index 43b1ea6..d36bd03 100644
 --- a/bsd/kern/kern_cs.c
@@ -1107,8 +1188,396 @@ index 43b1ea6..d36bd03 100644
  	struct proc     *p;
  	int             send_kill = 0, retval = 0, verbose = cs_debug;
  	uint64_t flags;
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+index 4df41ba..9948018 100644
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -80,6 +80,11 @@
+  */
+ 
+ #include <sys/param.h>
++#undef XNU_OWNER_ROOT_AUDIT
++#define XNU_OWNER_ROOT_AUDIT 1
++#undef XNU_OWNER_ROOT_TRUST
++#define XNU_OWNER_ROOT_TRUST 1
++/* NX741J_OWNER_ROOT: accept the read-only pinned root we published. */
+ #include <sys/filedesc.h>
+ #include <sys/kernel.h>
+ #include <sys/mount_internal.h>
+@@ -473,6 +478,91 @@ bsd_rooted_ramdisk(void)
+  * of the tro_ucred field so that the uthread structure can be
+  * used like any other.
+  */
++#if DEVELOPMENT || DEBUG
++extern kern_return_t OSKextLoadKextWithIdentifier(const char *identifier);
++volatile int native_apfs_load_status = -1;
++volatile uint32_t native_apfs_registered = 0;
++volatile uintptr_t native_apfs_vfsops = 0;
++
++__attribute__((noinline)) void
++native_apfs_probe_checkpoint(void)
++{
++	__asm__ volatile("" ::: "memory");
++}
++
++static void
++native_apfs_load_probe(void)
++{
++	int enabled = 0;
++	if (!PE_parse_boot_argn("offline-apfs-load", &enabled, sizeof(enabled)) || !enabled) {
++		return;
++	}
++	native_apfs_load_status = OSKextLoadKextWithIdentifier("com.apple.filesystems.apfs");
++	mount_list_lock();
++	for (struct vfstable *entry = vfsconf; entry; entry = entry->vfc_next) {
++		if (!strncmp(entry->vfc_name, "apfs", MFSNAMELEN)) {
++			native_apfs_registered = 1;
++			native_apfs_vfsops = (uintptr_t)entry->vfc_vfsops;
++			break;
++		}
++	}
++	mount_list_unlock();
++	native_apfs_probe_checkpoint();
++}
++
++volatile int native_iogpu_load_status = -1;
++
++__attribute__((noinline)) void
++native_iogpu_probe_checkpoint(void)
++{
++	__asm__ volatile("" ::: "memory");
++}
++
++static void
++native_iogpu_load_probe(void)
++{
++	int enabled = 0;
++	if (!PE_parse_boot_argn("offline-iogpu-load", &enabled, sizeof(enabled)) || !enabled) {
++		return;
++	}
++	native_iogpu_load_status = OSKextLoadKextWithIdentifier("com.apple.iokit.IOGPUFamily");
++	native_iogpu_probe_checkpoint();
++}
++
++volatile int native_mobile_graphics_load_status = -1;
++
++__attribute__((noinline)) void
++native_mobile_graphics_probe_checkpoint(void)
++{
++	__asm__ volatile("" ::: "memory");
++}
++
++static void
++native_mobile_graphics_load_probe(void)
++{
++	int enabled = 0;
++	if (!PE_parse_boot_argn("offline-mobile-graphics-load", &enabled, sizeof(enabled)) || !enabled) {
++		return;
++	}
++	native_mobile_graphics_load_status = OSKextLoadKextWithIdentifier("com.apple.iokit.IOMobileGraphicsFamily");
++	native_mobile_graphics_probe_checkpoint();
++#if defined(XNU_NATIVE_LEGACY_DISPLAY) && XNU_NATIVE_LEGACY_DISPLAY
++	int legacy_register = 0;
++	if (native_mobile_graphics_load_status == 0 &&
++	    PE_parse_boot_argn("offline-legacy-register", &legacy_register, sizeof(legacy_register)) && legacy_register) {
++		extern void native_legacy_display_probe(void);
++		native_legacy_display_probe();
++	}
++#endif
++	int client_probe = 0;
++	if (native_mobile_graphics_load_status == 0 &&
++	    PE_parse_boot_argn("offline-mobile-graphics-client", &client_probe, sizeof(client_probe)) && client_probe) {
++		extern void native_mobile_graphics_client_probe(void);
++		native_mobile_graphics_client_probe();
++	}
++}
++#endif
++
+ void
+ bsd_init(void)
+ {
+@@ -490,7 +580,7 @@ bsd_init(void)
+ 	platform_stall_panic_or_spin(PLATFORM_STALL_XNU_LOCATION_BSD_INIT);
+ #endif
+ 
+-#define DEBUG_BSDINIT 0
++#define DEBUG_BSDINIT 1
+ 
+ #if DEBUG_BSDINIT
+ #define bsd_init_kprintf(x, ...) kprintf("bsd_init: " x, ## __VA_ARGS__)
+@@ -498,6 +588,8 @@ bsd_init(void)
+ #define bsd_init_kprintf(x, ...)
+ #endif
+ 
++	printf("NX741J: bsd_init entered\n");
++
+ 	throttle_init();
+ 
+ 	printf(copyright);
+@@ -678,9 +770,15 @@ bsd_init(void)
+ 	 *		happen after a credential has been associated with
+ 	 *		the kernel task.
+ 	 */
++	printf("NXS: 1/8\n");
+ 	bsd_init_kprintf("calling bsd_bufferinit\n");
+ 	bsd_bufferinit();
+ 
++#if defined(XNU_SHENG_PMGR) && XNU_SHENG_PMGR
++	extern void sheng_pmgr_run(void);
++	sheng_pmgr_run();
++#endif
++
+ 	/*
+ 	 * Initialize the calendar.
+ 	 */
+@@ -688,8 +786,37 @@ bsd_init(void)
+ 	IOKitInitializeTime();
+ 
+ 	/* Initialize the file systems. */
++	{
++		extern void sweet_ufs_signal(unsigned, unsigned int);
++		sweet_ufs_signal(1, 0xffffffffu);
++	}
++	printf("NXS: 2/8\n");
+ 	bsd_init_kprintf("calling vfsinit\n");
+ 	vfsinit();
++	/* HFS is built in: register it like its kext would, before mounting root. */
++	extern void sweet_hfs_register(void);
++	sweet_hfs_register();
++#if DEVELOPMENT || DEBUG
++	native_apfs_load_probe();
++	native_mobile_graphics_load_probe();
++	native_iogpu_load_probe();
++#if defined(XNU_ADRENO_FIRMWARE_PROBE) && XNU_ADRENO_FIRMWARE_PROBE
++	extern void native_adreno_firmware_probe(void);
++	native_adreno_firmware_probe();
++#endif
++#if defined(XNU_ADRENO_PM4_PROBE) && XNU_ADRENO_PM4_PROBE
++	extern void native_adreno_pm4_probe(void);
++	native_adreno_pm4_probe();
++#endif
++#if defined(XNU_SMMU4K_PROBE) && XNU_SMMU4K_PROBE
++	extern void native_smmu4k_probe(void);
++	native_smmu4k_probe();
++#endif
++#if defined(XNU_CONSTANT_UPLOADS_PROBE) && XNU_CONSTANT_UPLOADS_PROBE
++	extern void native_constants_probe(void);
++	native_constants_probe();
++#endif
++#endif
+ 
+ #if CONFIG_PROC_UUID_POLICY
+ 	/* Initial proc_uuid_policy subsystem */
+@@ -784,13 +911,27 @@ bsd_init(void)
+ 
+ 	bsd_init_kprintf("calling sysctl_mib_init\n");
+ 	sysctl_mib_init();
++#if defined(XNU_VERIFIED_ROOT_PROBE) && XNU_VERIFIED_ROOT_PROBE
++	{
++		extern void native_verified_root_probe(void);
++		int enabled = 0;
++		if (PE_parse_boot_argn("offline-owner-root-check", &enabled, sizeof(enabled)) && enabled) {
++			native_verified_root_probe();
++		}
++	}
++#endif
+ 
++	printf("NXS: 3/8\n");
+ 	bsd_init_kprintf("calling bsd_autoconf\n");
+ 	bsd_autoconf();
+ 
+ #if CONFIG_DTRACE
+ 	dtrace_postinit();
+ #endif
++#if (DEVELOPMENT || DEBUG) && defined(XNU_NATIVE_OFFLINE_GPU) && XNU_NATIVE_OFFLINE_GPU
++	extern void native_offline_gpu_publish(void);
++	native_offline_gpu_publish();
++#endif
+ 
+ 	/*
+ 	 * We attach the loopback interface *way* down here to ensure
+@@ -799,6 +940,7 @@ bsd_init(void)
+ 	 */
+ #include <loop.h>
+ #if NLOOP > 0
++	printf("NXS: 4/8\n");
+ 	bsd_init_kprintf("calling loopattach\n");
+ 	loopattach();                   /* XXX */
+ #endif
+@@ -849,27 +991,42 @@ bsd_init(void)
+ 	 * The the networking stack is now initialized so it is a good time to call
+ 	 * the clients that are waiting for the networking stack to be usable.
+ 	 */
++	printf("NXS: 5/8\n");
+ 	bsd_init_kprintf("calling net_init_run\n");
+ 	net_init_run();
+ #endif /* NETWORKING */
+ 
++	printf("NXS: 6/8\n");
+ 	bsd_init_kprintf("calling inittodr\n");
+ 	inittodr(0);
+ 
++/* NX741J: force a console snapshot at safe points (see video_console.c). */
++extern void nx741j_live_mailbox_dump(void);
++	int nx741j_mount_attempts = 0;
+ 	/* Mount the root file system. */
+ 	while (TRUE) {
+ 		int err;
+ 
+-		bsd_init_kprintf("calling setconf\n");
++	printf("NXS: 7/8\n");
++		printf("NXF: bsd_init pre-setconf\n");
++	bsd_init_kprintf("calling setconf\n");
+ 		setconf();
+ #if CONFIG_NETBOOT
+ 		netboot = (mountroot == netboot_mountroot);
+ #endif
+ 
++	printf("NXS: 8/8\n");
+ 		bsd_init_kprintf("vfs_mountroot\n");
++	{
++		extern void sweet_ufs_signal(unsigned, unsigned int);
++		sweet_ufs_signal(2, 0xff0000ffu);
++	}
++		printf("NX741J: mountroot attempt, boot args '%s'\n", PE_boot_args());
+ 		if (0 == (err = vfs_mountroot())) {
++			printf("NX741J: mountroot ok, rootdevice '%s'\n", rootdevice);
+ 			break;
+ 		}
++		printf("NX741J: mountroot failed err %d, rootdevice '%s'\n", err, rootdevice);
+ 		rootdevice[0] = '\0';
+ #if CONFIG_NETBOOT
+ 		if (netboot) {
+@@ -885,6 +1042,21 @@ bsd_init(void)
+ 		}
+ #endif
+ 		printf("cannot mount root, errno = %d\n", err);
++		/*
++		 * NX741J: the UFS root device can take a while to become ready; with the
++		 * old two-attempt, no-delay loop a slow boot died with
++		 * "no root after 2 attempts, errno 19" while the previous boot on the
++		 * same image mounted fine.  Retry with a delay instead.
++		 */
++		if (++nx741j_mount_attempts >= 20) {
++			printf("NX741J: giving up after %d mount attempts (errno = %d)\n",
++			    nx741j_mount_attempts, err);
++			panic("NX741J: no root after %d attempts, errno %d",
++			    nx741j_mount_attempts, err);
++		}
++		printf("NX741J: mountroot retry %d after %d ms\n",
++		    nx741j_mount_attempts, 250 * nx741j_mount_attempts);
++		IOSleep(250 * nx741j_mount_attempts);
+ 	}
+ 
+ 	IOSecureBSDRoot(rootdevice);
+@@ -921,9 +1093,44 @@ bsd_init(void)
+ 		if (require_rootauth) {
+ 			/* enforce sealedness */
+ 			int autherr = VNOP_IOCTL(rootvnode, FSIOC_KERNEL_ROOTAUTH, NULL, 0, vfs_context_kernel());
+-			if (autherr) {
++			int owner_authorized = 0;
++#if defined(XNU_OWNER_ROOT_AUDIT) && XNU_OWNER_ROOT_AUDIT
++			{
++				extern int native_verified_block_root_authorized(dev_t);
++				extern volatile int native_owner_root_apple_autherr, native_owner_root_decision, native_owner_root_readonly;
++				extern volatile dev_t native_owner_root_mount_device, native_owner_root_selected_device;
++				extern void native_owner_root_checkpoint(int, int, dev_t);
++				mount_t root_mount = vnode_mount(rootvnode);
++				vnode_t device_vnode = vfs_devvp(root_mount);
++				dev_t device = device_vnode ? vnode_specrdev(device_vnode) : NODEV;
++				int readonly = (vfs_flags(root_mount) & MNT_RDONLY) != 0;
++				int owner = readonly && device_vnode && native_verified_block_root_authorized(device);
++				if (device_vnode) vnode_put(device_vnode);
++				native_owner_root_mount_device = device;
++				native_owner_root_selected_device = rootdev;
++				native_owner_root_apple_autherr = autherr;
++				native_owner_root_decision = owner;
++				native_owner_root_readonly = readonly;
++#if defined(XNU_OWNER_ROOT_TRUST) && XNU_OWNER_ROOT_TRUST
++				owner_authorized = owner;
++#endif
++				printf("NX741J ROOTAUTH: autherr=%d readonly=%d devnull=%d dev=0x%x selected=0x%x voucher=%d owner=%d\n",
++				    autherr, readonly, device_vnode == NULL, (unsigned)device, (unsigned)rootdev,
++				    device_vnode ? native_verified_block_root_authorized(device) : -1, owner);
++				native_owner_root_checkpoint(autherr, owner, device);
++			}
++#endif
++			if (autherr && !owner_authorized) {
+ 				panic("rootvp not authenticated after mounting");
+ 			}
++#if defined(XNU_OWNER_ROOT_TRUST) && XNU_OWNER_ROOT_TRUST
++			{
++				extern volatile int native_owner_root_accepted;
++				extern void native_owner_root_accepted_checkpoint(int, int);
++				native_owner_root_accepted = owner_authorized;
++				native_owner_root_accepted_checkpoint(autherr, owner_authorized);
++			}
++#endif
+ 		}
+ 	}
+ 
+@@ -1046,8 +1253,42 @@ bsd_init(void)
+ 	machine_timeout_bsd_init();
+ #endif /* DEVELOPMENT || DEBUG */
+ 
++	{
++		extern int nx741j_dump_armed;
++		extern void nx741j_live_mailbox_dump(void);
++		/* NX741J: root is mounted and UFS is quiet - periodic snapshots are safe. */
++		nx741j_dump_armed = 1;
++		nx741j_live_mailbox_dump();
++	}
+ 	bsd_init_kprintf("done\n");
++	nx741j_live_mailbox_dump();
++}
++
++#if defined(XNU_OWNER_ROOT_AUDIT) && XNU_OWNER_ROOT_AUDIT
++#if defined(XNU_OWNER_ROOT_TRUST) && XNU_OWNER_ROOT_TRUST
++volatile int native_owner_root_trust_enabled = 1;
++#else
++volatile int native_owner_root_trust_enabled = 0;
++#endif
++volatile int native_owner_root_accepted = 0;
++volatile int native_owner_root_apple_autherr = -1;
++volatile int native_owner_root_decision = -1;
++volatile int native_owner_root_readonly = -1;
++volatile dev_t native_owner_root_mount_device = NODEV;
++volatile dev_t native_owner_root_selected_device = NODEV;
++void native_owner_root_accepted_checkpoint(int, int);
++__attribute__((noinline)) void
++native_owner_root_accepted_checkpoint(int apple, int owner)
++{
++	__asm__ volatile("" : : "r"(apple), "r"(owner) : "memory");
+ }
++void native_owner_root_checkpoint(int, int, dev_t);
++__attribute__((noinline)) void
++native_owner_root_checkpoint(int apple, int owner, dev_t device)
++{
++	__asm__ volatile("" : : "r"(apple), "r"(owner), "r"(device) : "memory");
++}
++#endif
+ 
+ void
+ bsdinit_task(void)
+@@ -1096,7 +1337,15 @@ bsd_autoconf(void)
+ 		}
+ 	}
+ 
+-	return IOKitBSDInit();
++	kern_return_t result = IOKitBSDInit();
++#if (DEVELOPMENT || DEBUG) && defined(XNU_NATIVE_LEGACY_DISPLAY) && XNU_NATIVE_LEGACY_DISPLAY
++	/* The original IOSurface personality requires the genuine IOBSD resource.
++	 * The default-off framebuffer instrument may start only after publication.
++	 */
++	extern void native_legacy_display_late_probe(void);
++	native_legacy_display_late_probe();
++#endif
++	return result;
+ }
+ 
+ 
 diff --git a/osfmk/console/video_console.c b/osfmk/console/video_console.c
-index 384118e..0ec4b0b 100644
+index 384118e..0d6f70e 100644
 --- a/osfmk/console/video_console.c
 +++ b/osfmk/console/video_console.c
 @@ -248,6 +248,8 @@ static boolean_t gc_is_tab_stop(unsigned int column);
@@ -1128,7 +1597,7 @@ index 384118e..0ec4b0b 100644
  	gc_ops.paint_char(xx, yy, ch, attrs, 0, 0);
  }
  
-@@ -1227,15 +1230,101 @@ gc_update_color(int color, boolean_t fore)
+@@ -1227,15 +1230,119 @@ gc_update_color(int color, boolean_t fore)
  	gc_ops.update_color(color, fore);
  }
  
@@ -1180,6 +1649,14 @@ index 384118e..0ec4b0b 100644
 +/* NX741J: own 4 KB console ring; debug_buf_base is NULL until a panic. */
 +static char nx741j_ring[4096];
 +static unsigned long nx741j_ring_pos;
++static int nx741j_in_dump;
++/*
++ * NX741J: 0 until the root filesystem is mounted.  Writing 8 KiB to LUN0 every
++ * 2 K console characters raced the UFS driver during early boot, and the next
++ * mountroot failed with ENODEV, so the periodic flush stays off until bsd_init()
++ * arms it from a mounted, quiet system.
++ */
++int nx741j_dump_armed;
 +
 +void
 +nx741j_ring_putc(char c)
@@ -1216,8 +1693,18 @@ index 384118e..0ec4b0b 100644
  {
 +	nx741j_vc_calls++;
 +	nx741j_ring_putc(c);
-+	if ((nx741j_vc_calls & 0x1FFF) == 0) {
++	/*
++	 * NX741J: only flush from a context where a block write is legal.  The first
++	 * version flushed unconditionally and the device panicked with
++	 * "Console I/O from interrupt-disabled handshake structure not initialized"
++	 * right after the fifth flush, i.e. a dump ran with interrupts disabled.
++	 */
++	if (nx741j_dump_armed && (nx741j_vc_calls & 0x7FF) == 0 &&
++	    ml_get_interrupts_enabled() &&
++	    !nx741j_in_dump) {
++		nx741j_in_dump = 1;
 +		nx741j_live_mailbox_dump();
++		nx741j_in_dump = 0;
 +	}
  	if (gc_initialized && gc_enabled) {
  		VCPUTC_LOCK_LOCK();
